@@ -19,7 +19,7 @@ namespace NotMonk_Client.Admin
 
 		public void OnEvent(EventData photonEvent)
 		{
-			NotMonkNetwork.ReceiveEvent(photonEvent);
+			//NotMonkNetwork.ReceiveEvent(photonEvent);
 		}
 	}
 }

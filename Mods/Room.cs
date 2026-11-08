@@ -85,7 +85,7 @@ namespace NotMonk_Client.Mods
 
 		private static string GenerateRoomFile(string roomName)
 		{
-			const string divider = "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~";
+			const string divider = "\n";
 
 			StringBuilder builder = new StringBuilder();
 
@@ -100,7 +100,7 @@ namespace NotMonk_Client.Mods
 				AppendPlayerInfo(builder, player, divider);
 			}
 
-			builder.AppendLine(divider);
+			builder.AppendLine("---------------------------------");
 
 			return builder.ToString();
 		}
@@ -115,10 +115,13 @@ namespace NotMonk_Client.Mods
 				(int r, int g, int b) = GetPlayerColor(player);
 
 				builder.AppendLine(divider);
-				builder.AppendLine(
-					$"Player Name: \"{player.NickName}\", " +
+				if (player.UserId == PhotonNetwork.LocalPlayer.UserId)
+				{
+					builder.AppendLine(
+					$"[YOU] >> Player Name: \"{player.NickName}\", " +
 					$"Player ID: \"{player.UserId}\", " +
 					$"Player Color: (R: {r}, G: {g}, B: {b})");
+				}
 			}
 			catch (Exception exception)
 			{

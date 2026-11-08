@@ -155,7 +155,7 @@ public class Movement
 			"Blue",
 			"Purple",
 			"Pink",
-			"Rig Color",
+			"Invis",
 		];
 
 	private static readonly Color[] nameTagColorValues =
@@ -169,7 +169,7 @@ public class Movement
 		new Color(0f, 0.25f, 1f),
 		new Color(0.6f, 0.2f, 1f),
 		new Color(1f, 0.2f, 0.6f),
-		RigManager.GetPlayerColor(VRRig.LocalRig),
+		RigManager.GetPlayerColor(VRRig.LocalRig)
 	];
 
 	[SavedSetting(OnLoaded = nameof(ApplySavedNameTagColor))]

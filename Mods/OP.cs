@@ -43,10 +43,10 @@ namespace NotMonk_Client.Mods
 	{
 		// Credit to Poison - I used their lucy mods as inspo :p
 		public static void PartyKick()
-		{
+		{			
 			if (!PhotonNetwork.InRoom) return;
 			if (!FriendshipGroupDetection.Instance.IsInParty) return;
-			PhotonNetworkController.Instance.AttemptToJoinSpecificRoom("NotMonk Client On Top", JoinType.ForceJoinWithParty);
+			PhotonNetworkController.Instance.AttemptToJoinSpecificRoom("NMClientOnTop", JoinType.ForceJoinWithParty);
 		}
 
 		private static readonly Dictionary<string, GameObject> ObjectCache = new Dictionary<string, GameObject>();
@@ -190,7 +190,7 @@ namespace NotMonk_Client.Mods
 				lucy.currentState = HalloweenGhostChaser.ChaseState.Dormant;
 			}
 
-			lucy.currentState = HalloweenGhostChaser.ChaseState.Grabbing;
+			lucy.currentState = HalloweenGhostChaser.ChaseState.Gong;
 			lucy.grabTime = Time.time;
 			lucy.targetPlayer = local;
 		}

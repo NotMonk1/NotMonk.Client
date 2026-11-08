@@ -5,8 +5,6 @@ using static NotMonk_Client.Menu.Settings;
 
 namespace NotMonk_Client.Tools
 {
-	// Gorilla Tag only has the new Input System enabled, so UnityEngine.Input.GetKey throws.
-	// Use this anywhere you currently call Input.GetKey(KeyCode.X).
 	public static class KeyInput
 	{
 		public static bool Held(KeyCode code)
@@ -22,7 +20,6 @@ namespace NotMonk_Client.Tools
 	{
 		private static bool isMenuOpen;
 
-		// Call once per frame, e.g. as the first line of Main.Prefix().
 		public static void PlaySoundOnOpen()
 		{
 			if (ControllerInputPoller.instance == null) return;
@@ -37,7 +34,6 @@ namespace NotMonk_Client.Tools
 			Debug.Log("[MenuSound] " + (isMenuOpen ? "open" : "close") + " input detected");
 			if (disableMenuSound) return;
 
-			// OpenMenuSound is the global-namespace downloader class (NotMonk_MenuSoundPlayer).
 			OpenMenuSound.PlaySound(isMenuOpen ? "menu_open.wav" : "menu_close.wav");
 		}
 	}

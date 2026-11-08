@@ -26,7 +26,6 @@
  * GitHub: @notmonk
  * TikTok: @notmonk_the_idiot
  */
-
 using GorillaNetworking;
 using Photon.Pun;
 using TMPro;

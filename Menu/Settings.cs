@@ -66,7 +66,7 @@ public class Settings
      *   Font.CreateDynamicFontFromOSFont("Comic Sans MS", 24)
      */
 
-    [SavedSetting] public static bool dropMenu    = true;
+    [SavedSetting] public static bool dropMenu    = false;
     [SavedSetting] public static bool animateMenu = true;
 
     [SavedSetting] public static float menuAnimationSpeed = 14f;
@@ -75,6 +75,7 @@ public class Settings
             GradientAnimationMode.Scroll;
 
     public static ExtGradient backgroundColor;
+
 
     public static readonly ExtGradient[] buttonColors =
     {
@@ -443,6 +444,17 @@ public class Settings
 
                     outline = new Color32(6, 9, 12, 255),
             },
+            new()
+            {
+                    name = "34 Green",
+                    backgroundPrimary   = new Color32(170, 229, 164, 255),
+
+                    disabledButtonPrimary   = new Color32(140, 191, 136, 255),
+
+                    enabledButtonPrimary   = new Color32(111, 168, 106, 255),
+
+                    outline = new Color32(81, 117, 77, 255),
+			},
 	};
 
     [SavedSetting(OnLoaded = nameof(ApplyTheme))]
@@ -455,7 +467,7 @@ public class Settings
     [SavedSetting] public static float menuCornerRadius = 0.06f;
     [SavedSetting] public static float outlineThickness = 0.018f;
 
-	public static Font currentFont = Resources.GetBuiltinResource(typeof(Font), "Arial.ttf") as Font;
+	[SavedSetting] public static Font currentFont = Resources.GetBuiltinResource(typeof(Font), "Arial.ttf") as Font;
     //public static Font currentFont = Font.CreateDynamicFontFromOSFont("Arial", 24);
 
 	[SavedSetting] public static bool fpsCounter       = true;
@@ -465,6 +477,7 @@ public class Settings
 	[SavedSetting] public static bool disableMenuSound;
 
     [SavedSetting] public static bool RPChideRoomCode = false;
+    [SavedSetting] public static bool noSplashText = false;
 
 	[SavedSetting] public static KeyCode keyboardButton = KeyCode.X;
 
@@ -472,7 +485,7 @@ public class Settings
     [SavedSetting] public static int     buttonsPerPage = 8;
 
     [SavedSetting] public static bool incrementalButtons      = true;
-    [SavedSetting] public static bool buttonGradients         = true;
+    [SavedSetting] public static bool buttonGradients         = false;
     [SavedSetting] public static bool roundedButtons          = true;
     [SavedSetting] public static bool verticalButtonGradients = false;
 

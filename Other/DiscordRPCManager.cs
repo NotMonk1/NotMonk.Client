@@ -203,8 +203,14 @@ namespace NotMonk_Client.Other.DiscordRPC
 							details = "ROOM " + roomName + " - " + players + "/" + maxPlayers + " - Playing " + gamemode;
 						}
 					}
-
-					state = randomstate;
+					if (NotMonk_Client.Menu.Settings.noSplashText)
+					{
+						state = null;
+					}
+					else
+					{
+						state = randomstate;
+					}
 				}
 			}
 			catch (Exception ex)

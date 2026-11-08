@@ -6,8 +6,7 @@ namespace NotMonk_Client.Admin
 	{
 		public static void Awake()
 		{
-			Action command = OnKickAll;
-			NotMonkNetwork.RegisterCommand("KickAllMenuUsers", command);
+
 		}
 
 		public static void OnKickAll()

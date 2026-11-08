@@ -13,7 +13,7 @@ namespace NotMonk_Client.Classes
     {
         public readonly XRNode hand = XRNode.RightHand;
 
-        public GunLineStyle lineStyle = GunLineStyle.Straight;
+        public GunLineStyle lineStyle = GunLineStyle.Wave;
 
         public float maxDistance = 512f;
         public float lineWidth   = 0.025f;

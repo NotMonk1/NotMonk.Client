@@ -3,7 +3,7 @@
 
 Another Stupid Menu For Gorilla Tag.
 
-NotMonk Client is a simple project for me to learn C# and not have my code like AI slop (it's not I swear T-T)
+NotMonk Client is a simple project for me to learn C# and not have my code look like AI slop (it's not I swear T-T)
 
 Please Note: NotMonk Client is ***HEAVILY*** inspired by [Poison](https://github.com/heycanihavethis/Poison) and a lot of scripts show that
 
@@ -15,7 +15,7 @@ Please Note: NotMonk Client is ***HEAVILY*** inspired by [Poison](https://github
 <details>
   <summary><b>Why A Menu?</b></summary>
 
-Ever since I heard what *"ii's Stupid Menu"* I've always been interested in modding, it ended up learning what gtag copies were and then I started modding them and I ***really*** wanted to make my own menu, which is why this is a thing \:D
+Ever since I heard of *"ii's Stupid Menu"* I've always been interested in modding, it ended up learning what gtag copies were and then I started modding them and I ***really*** wanted to make my own menu, which is why this is a thing \:D
 
 </details>
 
