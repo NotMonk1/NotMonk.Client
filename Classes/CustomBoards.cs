@@ -23,7 +23,7 @@ namespace NotMonk_Client.Classes
 			"This menu is free. If you paid for this menu you have been scammed.\n\n" +
 			"<color=red>By using this menu you agree that you are responsible for any bans using this menu</color>\n\n" +
 			$"CURRENT VERSION: {Constants.Version}\n" +
-			$"LIVE VERSION: {GetLatest.LiveVer}";
+			$"Make sure to join the discord for updates: https://discord.gg/qAW5Py7p4f";
 
 		public static string COCHeading =
 			"CODE OF CONDUCT";

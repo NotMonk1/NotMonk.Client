@@ -30,6 +30,8 @@
 using BepInEx;
 using GorillaLocomotion;
 using NotMonk_Client.Classes;
+using PlayFab.ClientModels;
+using Puppy.Notifications;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -57,6 +59,63 @@ namespace NotMonk_Client.Mods
 
 		private static bool cached;
 		private static bool noclipWasOn;
+
+		public static Vector3 position = Vector3.zero;
+		public static Quaternion rotation = Quaternion.identity;
+
+		private static readonly List<GameObject> gunPlatforms =
+			new List<GameObject>();
+
+		private static bool airJumpWasPressed;
+		private static int airJumpsLeft;
+
+		private static bool gravityCaptured;
+		private static Vector3 defaultGravity =
+			new Vector3(0f, -9.81f, 0f);
+
+		private static bool platformGunWasPressed;
+
+		public static void StickyPlatforms()
+		{
+			if (ControllerInputPoller.instance == null)
+				return;
+			bool leftGrip = ControllerInputPoller.instance.leftGrab;
+			bool rightGrip = ControllerInputPoller.instance.rightGrab;
+			if (leftGrip && platl != null)
+			{
+				platl.transform.position =
+					TrueLeftHand().position + TrueLeftHand().right * 0.05f;
+				platl.transform.rotation = TrueLeftHand().rotation;
+			}
+			if (rightGrip && platr != null)
+			{
+				platr.transform.position =
+					TrueRightHand().position - TrueRightHand().right * 0.05f;
+				platr.transform.rotation = TrueRightHand().rotation;
+			}
+		}
+
+		public static void Checkpoints()
+		{
+			if (ControllerInputPoller.instance.leftControllerTriggerButton)
+			{
+				if (GTPlayer.Instance == null)
+					return;
+				position = GTPlayer.Instance.transform.position;
+				rotation = GTPlayer.Instance.transform.rotation;
+
+				NotifiLib.SendNotification("Checkpoint saved!");
+				return;
+			}
+
+			if (ControllerInputPoller.instance.leftGrab)
+			{
+				if (GTPlayer.Instance == null)
+					return;
+				GTPlayer.Instance.TeleportTo(position, rotation);
+				GorillaTagger.Instance.rigidbody.linearVelocity = Vector3.zero;
+			}
+		}
 
 		public static void CacheMeshColliders()
 		{
@@ -457,6 +516,230 @@ namespace NotMonk_Client.Mods
 				if (collider != null)
 					collider.enabled = false;
 			}
+		}
+
+		public static void AirJump()
+		{
+			if (GTPlayer.Instance == null ||
+				GorillaTagger.Instance == null ||
+				GorillaTagger.Instance.rigidbody == null ||
+				ControllerInputPoller.instance == null)
+				return;
+
+			bool pressed =
+				ControllerInputPoller.instance.rightControllerPrimaryButton;
+
+			bool grounded = IsGrounded();
+
+			if (grounded)
+				airJumpsLeft = 1;
+
+			if (pressed &&
+				!airJumpWasPressed &&
+				!grounded &&
+				airJumpsLeft > 0)
+			{
+				Rigidbody body =
+					GorillaTagger.Instance.rigidbody;
+
+				Vector3 velocity =
+					body.linearVelocity;
+
+				velocity.y =
+					Mathf.Max(velocity.y, 0f) + 7f;
+
+				body.linearVelocity = velocity;
+
+				airJumpsLeft--;
+			}
+
+			airJumpWasPressed = pressed;
+		}
+
+		private static bool IsGrounded()
+		{
+			if (GorillaTagger.Instance == null ||
+				GorillaTagger.Instance.bodyCollider == null)
+				return false;
+
+			Vector3 origin =
+				GorillaTagger.Instance
+							 .bodyCollider
+							 .transform
+							 .position +
+				Vector3.up * 0.05f;
+
+			return Physics.Raycast(
+				origin,
+				Vector3.down,
+				0.25f,
+				Physics.DefaultRaycastLayers,
+				QueryTriggerInteraction.Ignore);
+		}
+
+		public static void EnableLowGravity()
+		{
+			if (!gravityCaptured)
+			{
+				defaultGravity = Physics.gravity;
+				gravityCaptured = true;
+			}
+
+			Physics.gravity =
+				new Vector3(0f, -3.5f, 0f);
+		}
+
+		public static void DisableLowGravity()
+		{
+			Physics.gravity =
+				gravityCaptured
+					? defaultGravity
+					: new Vector3(0f, -9.81f, 0f);
+
+			gravityCaptured = false;
+		}
+
+		public static void WallClimb()
+		{
+			if (GorillaTagger.Instance == null ||
+				GorillaTagger.Instance.rigidbody == null ||
+				ControllerInputPoller.instance == null)
+				return;
+
+			bool leftGrip =
+				ControllerInputPoller.instance.leftGrab;
+
+			bool rightGrip =
+				ControllerInputPoller.instance.rightGrab;
+
+			if (!leftGrip && !rightGrip)
+				return;
+
+			Transform hand =
+				leftGrip
+					? GorillaTagger.Instance.leftHandTransform
+					: GorillaTagger.Instance.rightHandTransform;
+
+			if (hand == null)
+				return;
+
+			Vector3[] directions =
+			{
+				hand.forward,
+				-hand.up,
+				hand.up,
+			};
+
+			foreach (Vector3 direction in directions)
+			{
+				if (!Physics.Raycast(
+						hand.position,
+						direction,
+						out RaycastHit hit,
+						0.4f,
+						Physics.DefaultRaycastLayers,
+						QueryTriggerInteraction.Ignore))
+					continue;
+
+				if (Mathf.Abs(hit.normal.y) > 0.6f)
+					continue;
+
+				Rigidbody body =
+					GorillaTagger.Instance.rigidbody;
+
+				Vector3 velocity =
+					body.linearVelocity;
+
+				velocity.y =
+					Mathf.Max(velocity.y, 4.5f);
+
+				body.linearVelocity = velocity;
+
+				break;
+			}
+		}
+
+		public static void PlatformGun()
+		{
+			if (GTPlayer.Instance == null ||
+				GorillaTagger.Instance == null ||
+				ControllerInputPoller.instance == null)
+				return;
+
+			var gunData = RenderGun();
+			GameObject pointer = gunData.NewPointer;
+
+			if (pointer == null)
+			{
+				platformGunWasPressed = false;
+
+				return;
+			}
+
+			bool pressed =
+				ControllerInputPoller.TriggerFloat(
+					XRNode.RightHand) > 0.5f;
+
+			if (pressed && !platformGunWasPressed)
+			{
+				SpawnGunPlatform(
+					pointer.transform.position);
+			}
+
+			platformGunWasPressed = pressed;
+		}
+
+		private static void SpawnGunPlatform(Vector3 position)
+		{
+			GameObject platform =
+				GameObject.CreatePrimitive(
+					PrimitiveType.Cube);
+
+			platform.name = "NMC Platform";
+
+			platform.transform.position =
+				position + Vector3.up * 0.05f;
+
+			platform.transform.rotation =
+				Quaternion.identity;
+
+			platform.transform.localScale =
+				new Vector3(0.6f, 0.05f, 0.6f);
+
+			try
+			{
+				ColorChanger changer =
+					platform.AddComponent<ColorChanger>();
+
+				changer.colors =
+					Menu.Settings.backgroundColor;
+			}
+			catch
+			{
+			}
+
+			gunPlatforms.Add(platform);
+
+			while (gunPlatforms.Count > 25)
+			{
+				GameObject oldest = gunPlatforms[0];
+
+				gunPlatforms.RemoveAt(0);
+
+				if (oldest != null)
+					Object.Destroy(oldest);
+			}
+		}
+
+		public static void ClearGunPlatforms()
+		{
+			foreach (GameObject platform in gunPlatforms)
+			{
+				if (platform != null)
+					Object.Destroy(platform);
+			}
+
+			gunPlatforms.Clear();
 		}
 	}
 }

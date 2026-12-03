@@ -29,6 +29,7 @@
 
 using Photon.Pun;
 using UnityEngine;
+using static NotMonk_Client.Menu.Main;
 
 namespace NotMonk_Client.Mods
 {
@@ -40,5 +41,28 @@ namespace NotMonk_Client.Mods
 			GUIUtility.systemCopyBuffer = PhotonNetwork.LocalPlayer.UserId;
 			Debug.Log(Constants.Name + ".Debug: Copied ID");
 		}
+
+		/* example of how to use the gun lib.
+         * took my stupid ass forever to figure this out so ima leave it here for future reference.
+         *      ^^ Because of how much of a idiot i am T-T
+         */
+		public static void GunLibExample()
+        {
+            // 1. Only show the gun while holding right grip.
+            if (!ControllerInputPoller.instance.rightGrab)
+                return;
+
+            // 2. Create the gun pointer.
+            var gun = RenderGun();
+
+            // 3. Get what the gun hit.
+            RaycastHit hit = gun.Ray;
+
+            // 4. Check if it hit something for testing.
+            if (hit.collider != null)
+            {
+                Debug.Log("Hit: " + hit.collider.name);
+            }
+        }
 	}
 }

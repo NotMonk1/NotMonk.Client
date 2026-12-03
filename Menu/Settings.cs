@@ -68,6 +68,9 @@ public class Settings
 
     [SavedSetting] public static bool dropMenu    = false;
     [SavedSetting] public static bool animateMenu = true;
+    [SavedSetting] public static bool legacyAnimateMenu = false;
+
+    public static bool MenuAnimationsEnabled => animateMenu || legacyAnimateMenu;
 
     [SavedSetting] public static float menuAnimationSpeed = 14f;
 
@@ -455,6 +458,137 @@ public class Settings
 
                     outline = new Color32(81, 117, 77, 255),
 			},
+            new()
+            {
+                    name = "PHub",
+                    backgroundPrimary   = new Color32(27,27,27, 255),
+
+                    disabledButtonPrimary   = new Color32(41,41,41, 255),
+
+                    enabledButtonPrimary   = new Color32(255, 140, 26, 255),
+
+                    outline = new Color32(255, 163, 26, 255),
+			},
+            new()
+            {
+                    name = "Sunset",
+
+                    backgroundPrimary   = new Color32(40, 18, 30, 255),
+
+                    disabledButtonPrimary   = new Color32(27, 13, 21, 255),
+
+                    enabledButtonPrimary   = new Color32(225, 95, 80, 255),
+
+                    outline = new Color32(18, 7, 12, 255),
+            },
+            new()
+            {
+                    name = "Ocean",
+
+                    backgroundPrimary   = new Color32(7, 25, 40, 255),
+
+                    disabledButtonPrimary   = new Color32(6, 18, 30, 255),
+
+                    enabledButtonPrimary   = new Color32(30, 130, 190, 255),
+
+                    outline = new Color32(3, 11, 18, 255),
+            },
+            new()
+            {
+                    name = "Cherry",
+
+                    backgroundPrimary   = new Color32(42, 10, 20, 255),
+
+                    disabledButtonPrimary   = new Color32(28, 8, 15, 255),
+
+                    enabledButtonPrimary   = new Color32(210, 40, 75, 255),
+
+                    outline = new Color32(18, 4, 9, 255),
+            },
+            new()
+            {
+                    name = "Midnight",
+
+                    backgroundPrimary   = new Color32(10, 12, 26, 255),
+
+                    disabledButtonPrimary   = new Color32(14, 16, 30, 255),
+
+                    enabledButtonPrimary   = new Color32(72, 82, 190, 255),
+
+                    outline = new Color32(4, 5, 12, 255),
+            },
+            new()
+            {
+                    name = "Sand",
+
+                    backgroundPrimary   = new Color32(42, 36, 24, 255),
+
+                    disabledButtonPrimary   = new Color32(30, 26, 17, 255),
+
+                    enabledButtonPrimary   = new Color32(198, 168, 102, 255),
+
+                    outline = new Color32(18, 14, 8, 255),
+            },
+            new()
+            {
+                    name = "Neon",
+
+                    backgroundPrimary   = new Color32(8, 10, 10, 255),
+
+                    disabledButtonPrimary   = new Color32(20, 24, 22, 255),
+
+                    enabledButtonPrimary   = new Color32(46, 230, 110, 255),
+
+                    outline = new Color32(18, 120, 55, 255),
+            },
+            new()
+            {
+                    name = "Bubblegum",
+
+                    backgroundPrimary   = new Color32(44, 18, 36, 255),
+
+                    disabledButtonPrimary   = new Color32(30, 13, 25, 255),
+
+                    enabledButtonPrimary   = new Color32(235, 100, 175, 255),
+
+                    outline = new Color32(18, 6, 14, 255),
+            },
+            new()
+            {
+                    name = "Copper",
+
+                    backgroundPrimary   = new Color32(38, 24, 16, 255),
+
+                    disabledButtonPrimary   = new Color32(26, 16, 10, 255),
+
+                    enabledButtonPrimary   = new Color32(190, 110, 55, 255),
+
+                    outline = new Color32(16, 9, 5, 255),
+            },
+            new()
+            {
+                    name = "Toxic",
+
+                    backgroundPrimary   = new Color32(18, 30, 10, 255),
+
+                    disabledButtonPrimary   = new Color32(14, 24, 8, 255),
+
+                    enabledButtonPrimary   = new Color32(150, 215, 45, 255),
+
+                    outline = new Color32(8, 14, 4, 255),
+            },
+            new()
+            {
+                    name = "Galaxy",
+
+                    backgroundPrimary   = new Color32(16, 12, 34, 255),
+
+                    disabledButtonPrimary   = new Color32(12, 9, 26, 255),
+
+                    enabledButtonPrimary   = new Color32(112, 72, 220, 255),
+
+                    outline = new Color32(6, 4, 16, 255),
+            },
 	};
 
     [SavedSetting(OnLoaded = nameof(ApplyTheme))]
@@ -467,8 +601,10 @@ public class Settings
     [SavedSetting] public static float menuCornerRadius = 0.06f;
     [SavedSetting] public static float outlineThickness = 0.018f;
 
-	[SavedSetting] public static Font currentFont = Resources.GetBuiltinResource(typeof(Font), "Arial.ttf") as Font;
-    //public static Font currentFont = Font.CreateDynamicFontFromOSFont("Arial", 24);
+	[SavedSetting/*(OnLoaded = nameof())*/] public static Font currentFont = Resources.GetBuiltinResource(typeof(Font), "Arial.ttf") as Font;
+	//public static Font currentFont = Font.CreateDynamicFontFromOSFont("Arial", 24);
+
+	public static string isMaster = "You're Not Master";
 
 	[SavedSetting] public static bool fpsCounter       = true;
     [SavedSetting] public static bool disconnectButton = true;
@@ -607,6 +743,7 @@ public class Settings
 
         ColorChanger.ClearGradientCache();
     }
+
 
     private static ExtGradient CreateGradient(Color first, Color second) =>
             new()

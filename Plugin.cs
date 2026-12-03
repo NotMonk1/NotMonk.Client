@@ -116,6 +116,7 @@ Made by NotMonk (@notmonk.idi0t) <3
 	private void Update()
 	{
 		DiscordRPCManager.Update();
+		NotMonk_Client.Mods.Visual.Tick();
 	}
 
 	private void OnDestroy()

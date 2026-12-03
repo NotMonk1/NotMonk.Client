@@ -3,6 +3,7 @@ using Photon.Pun;
 using Photon.Realtime;
 using Puppy.Notifications;
 using UnityEngine;
+using static NotMonk_Client.Menu.Settings;
 
 namespace Puppy.Patches
 {
@@ -19,14 +20,18 @@ namespace Puppy.Patches
 			if (newPlayer != oldnewplayer)
 			{
 				NotifiLib.SendNotification(
-					"<color=#B8B8B8>♡</color> " +
+					"<color=#B8B8B8>✦</color> " +
 					"<color=#7CFF9B>JOINED</color> " +
 					"<color=white>" + newPlayer.NickName + "</color>"
 				);
 
 				oldnewplayer = newPlayer;
 
-				//NotMonk_Client.Other.RoomTracker.CheckRoomForIds();
+				if (NetworkSystem.Instance.IsMasterClient)
+				{
+					NotifiLib.SendNotification("<b><color=yellow>YOU ARE MASTER CLIENT</color></b>");
+					isMaster = "You're Master Client";
+				}
 			}
 		}
 	}

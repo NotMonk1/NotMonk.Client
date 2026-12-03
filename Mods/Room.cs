@@ -28,9 +28,11 @@
  */
 
 using BepInEx;
+using GorillaGameModes;
 using GorillaNetworking;
 using Photon.Pun;
 using Photon.Realtime;
+using Puppy.Notifications;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -43,6 +45,135 @@ namespace NotMonk_Client.Mods
 {
 	public class RoomMods
 	{
+		private static GameObject roomHudObject;
+		private static TextMesh roomHudText;
+		private static float nextRoomHudUpdate;
+
+		public static void RoomHud()
+		{
+			if (GorillaTagger.Instance == null ||
+				GorillaTagger.Instance.leftHandTransform == null)
+				return;
+
+			EnsureRoomHud();
+
+			if (roomHudObject == null ||
+				roomHudText == null)
+				return;
+
+			if (Time.unscaledTime >= nextRoomHudUpdate)
+			{
+				nextRoomHudUpdate =
+					Time.unscaledTime + 0.25f;
+
+				roomHudText.text = BuildRoomHudText();
+			}
+
+			Camera camera = Camera.main;
+
+			if (camera != null)
+			{
+				roomHudObject.transform.rotation =
+					Quaternion.LookRotation(
+						roomHudObject.transform.position -
+						camera.transform.position);
+			}
+		}
+
+		private static void EnsureRoomHud()
+		{
+			if (roomHudObject != null)
+				return;
+
+			roomHudObject =
+				new GameObject("NotMonk Room HUD");
+
+			roomHudObject.transform.SetParent(
+				GorillaTagger.Instance.leftHandTransform,
+				false);
+
+			roomHudObject.transform.localPosition =
+				new Vector3(0f, 0.1f, 0f);
+
+			roomHudObject.transform.localRotation =
+				Quaternion.identity;
+
+			roomHudObject.transform.localScale =
+				Vector3.one;
+
+			roomHudText =
+				roomHudObject.AddComponent<TextMesh>();
+
+			roomHudText.fontSize = 64;
+			roomHudText.characterSize = 0.05f;
+			roomHudText.anchor = TextAnchor.MiddleCenter;
+			roomHudText.alignment = TextAlignment.Center;
+			roomHudText.color = Color.white;
+
+			Font font =
+				Resources.GetBuiltinResource(
+					typeof(Font),
+					"Arial.ttf") as Font;
+
+			if (font != null)
+				roomHudText.font = font;
+		}
+
+		private static string BuildRoomHudText()
+		{
+			if (NetworkSystem.Instance == null ||
+				!NetworkSystem.Instance.InRoom)
+				return "Not in a room";
+
+			string roomName =
+				NetworkSystem.Instance.RoomName;
+
+			int players =
+				PhotonNetwork.PlayerList != null
+					? PhotonNetwork.PlayerList.Length
+					: 0;
+
+			int maxPlayers =
+				PhotonNetwork.CurrentRoom != null
+					? PhotonNetwork.CurrentRoom.MaxPlayers
+					: players;
+
+			string gamemode = "Unknown";
+
+			try
+			{
+				if (GorillaGameManager.instance != null)
+				{
+					gamemode =
+						GorillaGameManager.instance
+									   .GameType()
+									   .ToString();
+				}
+			}
+			catch
+			{
+			}
+
+			return
+				"Room " +
+				roomName +
+				"\n" +
+				gamemode +
+				" • " +
+				players +
+				"/" +
+				Mathf.Max(maxPlayers, players);
+		}
+
+		public static void DisableRoomHud()
+		{
+			if (roomHudObject != null)
+				UnityEngine.Object.Destroy(roomHudObject);
+
+			roomHudObject = null;
+			roomHudText = null;
+		}
+
 		public static void LobbyHop()
 		{
 			NetworkSystem.Instance.ReturnToSinglePlayer();
@@ -55,6 +186,7 @@ namespace NotMonk_Client.Mods
 			if (!PhotonNetwork.InRoom)
 			{
 				Debug.Log("Not in a room, nothing to log");
+				NotifiLib.SendNotification("<color=red>Not in a room, nothing to log</color>");
 				return;
 			}
 

@@ -3,6 +3,7 @@ using Photon.Pun;
 using Photon.Realtime;
 using Puppy.Notifications;
 using UnityEngine;
+using static NotMonk_Client.Menu.Settings;
 
 namespace Puppy.Patches
 {
@@ -20,10 +21,16 @@ namespace Puppy.Patches
 				otherPlayer != a)
 			{
 				NotifiLib.SendNotification(
-					"<color=#B8B8B8>♡</color> " +
+					"<color=#B8B8B8>✦</color> " +
 					"<color=#FF7C7C>LEFT</color> " +
 					"<color=white>" + otherPlayer.NickName + "</color>"
 				);
+
+				if (NetworkSystem.Instance.IsMasterClient)
+				{
+					NotifiLib.SendNotification("<b><color=yellow>YOU ARE MASTER CLIENT</color></b>");
+					isMaster = "You're Master Client";
+				}
 
 				a = otherPlayer;
 			}

@@ -41,6 +41,7 @@ using static NotMonk_Client.Menu.Settings;
 using Application = UnityEngine.Application;
 using Debug = UnityEngine.Debug;
 using Movement = NotMonk_Client.Mods.Settings.Movement;
+using VisualSettings = NotMonk_Client.Mods.Settings.Visual;
 
 namespace NotMonk_Client.Menu;
 
@@ -68,14 +69,15 @@ public abstract class Buttons
 		new(){buttonText = "Return to Main", method = () => SetCategory("Main"), mode = ButtonMode.Action, toolTip = "Returns to the main page of the menu."},
 		new(){buttonText = "Menu", method = () => SetCategory("Menu Settings"), mode = ButtonMode.Action, toolTip = "Opens the settings for the menu."},
 		new(){buttonText = "Movement", method = () => SetCategory("Movement Settings"), mode = ButtonMode.Action, toolTip = "Opens the movement settings for the menu."},
+		new(){buttonText = "Visual", method = () => SetCategory("Visual Settings"), mode = ButtonMode.Action, toolTip = "Opens the visual settings for the menu."},
 		new(){buttonText = "Discord RPC", method = () => SetCategory("RPC Settings"), mode = ButtonMode.Action, toolTip = "Opens the rpc settings for the discord presance."},
 	};
 
 	private static readonly ButtonInfo[] DRPCSettingsButtons =
 	{
 		new(){buttonText = "Return to Settings", method = () => SetCategory("Settings"), mode = ButtonMode.Action, toolTip = "Returns to the main settings page for the menu."},
-		new(){buttonText = "Hide Room Code in RPC", enableMethod = () => RPChideRoomCode = true, disableMethod = () => RPChideRoomCode = false, toolTip = "Hides the room you're in on the Discord RPC"},
-		new(){buttonText = "Disable RPC Splash", enableMethod = () => noSplashText = true, disableMethod = () => noSplashText = false, toolTip = "Toggles the splash text on the Discord RPC"}
+		new(){buttonText = "Hide Room Code in RPC", enableMethod = () => { RPChideRoomCode = true; DiscordRPCManager.Refresh(); }, disableMethod = () => { RPChideRoomCode = false; DiscordRPCManager.Refresh(); }, enabled = RPChideRoomCode, toolTip = "Hides the room you're in on the Discord RPC"},
+		new(){buttonText = "Disable RPC Splash", enableMethod = () => { noSplashText = true; DiscordRPCManager.Refresh(); }, disableMethod = () => { noSplashText = false; DiscordRPCManager.Refresh(); }, enabled = noSplashText, toolTip = "Toggles the splash text on the Discord RPC"}
 	};
 
 	private static readonly ButtonInfo[] MenuSettingsButtons =
@@ -85,14 +87,15 @@ public abstract class Buttons
 		new(){buttonText = "Notifications", enableMethod = () => disableNotifications = false, disableMethod = () => disableNotifications = true, enabled = !disableNotifications, toolTip = "Toggles the notifications."},
 		new(){buttonText = "Clear Notifications", method = NotifiLib.ClearAllNotifications, mode = ButtonMode.Action, toolTip = "Clears all menu notifications"},
 		new(){buttonText = "FPS Counter", enableMethod = () => fpsCounter = true, disableMethod = () => fpsCounter = false, enabled = fpsCounter, toolTip = "Toggles the FPS counter."},
-		new(){buttonText = "Discord RPC", enableMethod = DiscordRPCManager.Enable, disableMethod = DiscordRPCManager.Disable, toolTip = "Toggles the menu's rich presance on Discord."},
+		new(){buttonText = "Discord RPC", enableMethod = DiscordRPCManager.Enable, disableMethod = DiscordRPCManager.Disable, enabled = true, toolTip = "Toggles the menu's rich presence on Discord."},
 		new(){buttonText = "Disconnect Button", enableMethod = () => disconnectButton = true, disableMethod = () => disconnectButton = false, enabled = disconnectButton, toolTip = "Toggles the disconnect button."},
 		new(){buttonText = "Change Menu Font", method = () => SetCategory("MenuFonts"), mode = ButtonMode.Action, toolTip = "Opens the font changer page"},
 		new(){buttonText = "Disable Menu Sounds", enableMethod = () => disableMenuSound = true, disableMethod = () => disableMenuSound = false, enabled = disableMenuSound, toolTip = "Toggles the menus open/close sound."},
 		new(){buttonText = "Incremental Buttons", enableMethod = () => incrementalButtons = true, disableMethod = () => incrementalButtons = false, enabled = incrementalButtons, toolTip = "Shows separate minus and plus controls for incremental settings."},
 		new(){buttonText = "Rounded Menu", enableMethod = () => roundedButtons = true, disableMethod = () => roundedButtons = false, enabled = roundedButtons, toolTip = "Rounds the menu, buttons, search keyboard, and other menu objects."},
 		new(){buttonText = "Drop Menu", enableMethod = () => dropMenu = true, disableMethod = () => dropMenu = false, enabled = dropMenu, toolTip = "Makes the menu open while held and drop when released."},
-		new(){buttonText = "Animated Menu", enableMethod = () => animateMenu = true, disableMethod = () => animateMenu = false, enabled = animateMenu, toolTip = "Adds a simple grow and shrink animation to the menu."},
+		new(){buttonText = "Animated Menu", enableMethod = () => SetMenuAnimationMode(false), disableMethod = () => DisableMenuAnimation(false), enabled = animateMenu, toolTip = "Makes the menu buttons slide up smoothly when the menu opens."},
+		new(){buttonText = "Legacy Animated Menu", enableMethod = () => SetMenuAnimationMode(true), disableMethod = () => DisableMenuAnimation(true), enabled = legacyAnimateMenu, toolTip = "Uses the original grow and shrink animation for the menu."},
 		new(){buttonText = "Gradient Animation", mode = ButtonMode.Incremental, incrementMethod = ChangeGradientAnimation, displayText = () => $"Gradient Animation [{GradientAnimationName}]", toolTip = "Changes how animated gradients move."},
 		new(){buttonText = "Color Scheme", mode = ButtonMode.Incremental, incrementMethod = ChangeTheme, displayText = () => $"Color Scheme [{ThemeName}]", toolTip = "Changes the color scheme used by the menu."},
 		new(){buttonText = "Rainbow Colors", enableMethod =() => SetRainbowColors(true), disableMethod =() => SetRainbowColors(false), enabled = rainbowColors, toolTip = "Uses animated rainbow colors instead of the selected color scheme."},
@@ -108,13 +111,13 @@ public abstract class Buttons
 	private static readonly ButtonInfo[] FontButtons =
 	{
 		new(){buttonText = "Return To Settings", method = () => SetCategory("Settings"), mode = ButtonMode.Action, toolTip = "Returns to the main settings page for the menu."},
-		new(){buttonText = "REMINDER", mode = ButtonMode.Action, overlapText = "THESE DONT SAVE!!"},
+		new(){buttonText = "These Save Now!", mode = ButtonMode.Label},
 		new(){buttonText = "Reset Font", method = () => currentFont = Resources.GetBuiltinResource(typeof(Font), "Arial.ttf") as Font, mode = ButtonMode.Action},
 		new(){buttonText = "Comic Sans", method = () => currentFont = Font.CreateDynamicFontFromOSFont("Comic Sans MS", 24), mode = ButtonMode.Action},
 		new(){buttonText = "Verdana", method = () => currentFont = Font.CreateDynamicFontFromOSFont("Verdana", 24), mode = ButtonMode.Action},
 		new(){buttonText = "Times New Roman", method = () => currentFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 24), mode = ButtonMode.Action},
 		new(){buttonText = "Ink Free", method = () => currentFont = Font.CreateDynamicFontFromOSFont("Ink Free", 16), mode = ButtonMode.Action},
-		new(){buttonText = "Agency <b>NOT TESTED</b>", method = () => currentFont = Font.CreateDynamicFontFromOSFont("Agency FB", 16), mode = ButtonMode.Action}
+		new(){buttonText = "GTag Font (Utopium)", method = () => currentFont = GetUtopium.Utopium, mode = ButtonMode.Action},
 	};
 
 	private static readonly ButtonInfo[] MovementSettingsButtons =
@@ -124,6 +127,12 @@ public abstract class Buttons
 		new(){buttonText = "Change Speedboost Speed", mode = ButtonMode.Incremental, incrementMethod = Movement.ChangeSpeedBoost, displayText = () => $"Change Speedboost Speed [{Movement.SpeedBoostName}]", toolTip = "Changes the speed of the speedboost mod"},
 	};
 
+	private static readonly ButtonInfo[] VisualSettingsButtons =
+	{
+		new(){buttonText = "Return to Settings", method = () => SetCategory("Settings"), mode = ButtonMode.Action, toolTip = "Returns to the main settings page for the menu."},
+		new(){buttonText = "Change FOV", mode = ButtonMode.Incremental, incrementMethod = VisualSettings.ChangeFOV, displayText = () => $"Change FOV [{VisualSettings.FOVName}]", toolTip = "Changes the field of view used by the FOV mod."},
+	};
+
 	private static readonly ButtonInfo[] RoomModsButtons =
 	{
 		new(){buttonText = "Return to Main", method = () => SetCategory("Main"), mode = ButtonMode.Action, toolTip = "Returns to the main page of the menu."},
@@ -131,6 +140,7 @@ public abstract class Buttons
 		new(){buttonText = "Lobby Hop", method = () => RoomMods.LobbyHop(), mode = ButtonMode.Action, toolTip = "Join new lobby"},
 		new(){buttonText = "Join Menu Code", method = () => PhotonNetworkController.Instance.AttemptToAutoJoinSpecificRoom("!-NotMonk Client-!", JoinType.Solo), mode = ButtonMode.Action, toolTip = "Attempts to join the menus code"},
 		new(){buttonText = "AntiAFK", method = () => PhotonNetworkController.Instance.disableAFKKick = true, mode = ButtonMode.Toggle, toolTip = "Disabled kicking if AFK"},
+		new(){buttonText = "Room HUD", method = RoomMods.RoomHud, disableMethod = RoomMods.DisableRoomHud, toolTip = "Shows the room code, player count and gamemode on your left hand."},
 		new(){buttonText = "Log Room", method = RoomMods.RoomFile, mode = ButtonMode.Action, toolTip = "Logs the room info and players to a file [<b>INSPO POISON</b>"},
 	};
 
@@ -138,6 +148,7 @@ public abstract class Buttons
 	{
 		new(){buttonText = "Return to Main", method = () => SetCategory("Main"), mode = ButtonMode.Action, toolTip = "Returns to the main page of the menu."},
 		new(){buttonText = "Platforms", method = Mods.Movement.Platforms, toolTip = "Spawns platforms on your hands when pressing grip."},
+		new(){buttonText = "Sticky Plats", method = Mods.Movement.StickyPlatforms, toolTip = "Spawns platforms on your hands when pressing grip, but now you stick!"},
 		new(){buttonText = "Trigger Platforms", method = Mods.Movement.TriggerPlatforms, toolTip = "Spawns platforms on your hands when pressing your triggers."},
 		new(){buttonText = "Speedboost", enableMethod = () => Mods.Movement.SpeedBoostClahhh.SpeedBoost(), disableMethod = () => Mods.Movement.SpeedBoostClahhh.Disable(), toolTip = "Makes you faster"},
 		new(){buttonText = "Fly", method = Mods.Movement.Fly, toolTip = "Sends you forward when holding A."},
@@ -146,7 +157,14 @@ public abstract class Buttons
 		new(){buttonText = "No-Clip", method = Mods.Movement.Noclip, toolTip = "Makes your gravity like the moon"},
 		//new(){buttonText = "Long arms <color=green><b>[</b></color> STICK <color=green><b>]</b></color>", enableMethod = Mods.Movement.StickArms, disableMethod = Mods.Movement.DisableLongArms, toolTip = "Makes your arms longer"},
 		new(){buttonText = "Long arms <color=green><b>[</b></color> STEAM <color=green><b>]</b></color>", enableMethod = Mods.Movement.LongArms, disableMethod = Mods.Movement.DisableLongArms, toolTip = "Makes your arms longer"},
+
+		new(){buttonText = "Checkpoints", method = Mods.Movement.Checkpoints, toolTip = "Saves your current position as a checkpoint. Left Trigger - Save Left Grip - TP"},
 		new(){buttonText = "WASD Fly", method = Mods.Movement.WASDFly, toolTip = "Makes you fly with W A S D"},
+		new(){buttonText = "Air Jump", method = Mods.Movement.AirJump, toolTip = "Lets you jump one extra time in mid air."},
+		new(){buttonText = "Low Gravity", enableMethod = Mods.Movement.EnableLowGravity, disableMethod = Mods.Movement.DisableLowGravity, toolTip = "Lowers gravity so you float more."},
+		new(){buttonText = "Wall Climb", method = Mods.Movement.WallClimb, toolTip = "Hold grip near a wall to climb it."},
+		new(){buttonText = "Platform Gun", method = Mods.Movement.PlatformGun, toolTip = "Spawns a platform where your pointer is when you press trigger."},
+		new(){buttonText = "Clear Gun Platforms", method = Mods.Movement.ClearGunPlatforms, mode = ButtonMode.Action, toolTip = "Removes all platforms spawned by the platform gun."},
 	};
 
 	private static readonly ButtonInfo[] SafetyModsButtons =
@@ -172,6 +190,9 @@ public abstract class Buttons
 		new(){buttonText = "Rainbow Color [<color=red><b>FAST</b></color>]", enableMethod = () => { Fun.randomizerEnabled = false; Fun.rainbowSpeed = 3f; Fun.rainbowEnabled = true; }, disableMethod = () => { Fun.rainbowEnabled = false; Fun.rainbowSpeed = 0.15f; }, toolTip = "Makes your color rainbow but fast"},
 		new(){buttonText = "Strobe Color [<color=red><b>FAST</b></color>]", enableMethod = () => { Fun.rainbowEnabled = false; Fun.randomInterval = 0.1f; Fun.randomizerEnabled = true; }, disableMethod = () => { Fun.randomizerEnabled = false; Fun.randomInterval = 1f; }, toolTip = "Makes your color random but FAST"},
 		new(){buttonText = "Unlock All Cosmetics", method = Fun.UnlockCosmetics, mode = ButtonMode.Action, toolTip = "Attempts to unlock cosmetics"},
+		new(){buttonText = "Head Spin", method = Fun.HeadSpin, enableMethod = Fun.EnableHeadSpin, disableMethod = Fun.DisableHeadSpin, toolTip = "Makes your head spin around."},
+		new(){buttonText = "Copy Player Color", method = Fun.CopyClosestColor, mode = ButtonMode.Action, toolTip = "Copies the color of the closest player."},
+		new(){buttonText = "Size Changer", incrementMethod = Fun.ChangeSize, mode = ButtonMode.Incremental, displayText = () => $"Size Changer [{Fun.SizeName}]", toolTip = "Changes your visible size."},
 	};
 
 	private static readonly ButtonInfo[] OPModsButtons =
@@ -183,9 +204,10 @@ public abstract class Buttons
 	private static readonly ButtonInfo[] MasterModsButtons =
 	{
 		new(){buttonText = "Return to Main", method = () => SetCategory("Main"), mode = ButtonMode.Action, toolTip = "Returns to the main page of the menu"},
-		new(){buttonText = "Spawn Lucy", method = OPMods.SpawnLucy, mode = ButtonMode.Action, toolTip = "Spawns a blue lucy [<b>INSPIRED</b> BY POISON]"},
-		new(){buttonText = "Spawn Red Lucy", method = OPMods.SpawnRedLucy, mode = ButtonMode.Action, toolTip = "Spawns a red lucy [<b>INSPIRED</b> BY POISON]"},
-		new(){buttonText = "Despawn Lucy", method = OPMods.DespawnLucy, mode = ButtonMode.Action, toolTip = "Despawns lucy [<b>INSPIRED</b> BY POISON]"},
+		new(){buttonText = "You're Not Master", mode = ButtonMode.Label, overlapText = isMaster},
+		//new(){buttonText = "Spawn Lucy", method = OPMods.SpawnLucy, mode = ButtonMode.Action, toolTip = "Spawns a blue lucy [<b>INSPIRED</b> BY POISON]"},
+		//new(){buttonText = "Spawn Red Lucy", method = OPMods.SpawnRedLucy, mode = ButtonMode.Action, toolTip = "Spawns a red lucy [<b>INSPIRED</b> BY POISON]"},
+		//new(){buttonText = "Despawn Lucy", method = OPMods.DespawnLucy, mode = ButtonMode.Action, toolTip = "Despawns lucy [<b>INSPIRED</b> BY POISON]"},
 	};
 
 	private static readonly ButtonInfo[] AdvantageModsButtons =
@@ -193,24 +215,29 @@ public abstract class Buttons
 		new(){buttonText = "Return to Main", method = () => SetCategory("Main"), mode = ButtonMode.Action, toolTip = "Returns to the main page of the menu"},
 		new(){buttonText = "Tag All", method =	Mods.Advantage.TagAll, mode = ButtonMode.Action, toolTip = "Tags everyone"},
 		new(){buttonText = "Tag Self", method =	Mods.Advantage.TagSelf, mode = ButtonMode.Action, toolTip = "Tags you"},
+		new(){buttonText = "Tag Gun", method = Mods.Advantage.TagGun, toolTip = "Tags the player your pointer is closest to."},
 	};
 
 	private static readonly ButtonInfo[] VisualModsButtons =
 	{
 		new(){buttonText = "Return to Main", method = () => SetCategory("Main"), mode = ButtonMode.Action, toolTip = "Returns to the main page of the menu" },
-		new(){buttonText = "BoxESP", method = Mods.Visual.BoxESP, mode = ButtonMode.Toggle, toolTip = "Shows where people are with a box"},
+		new(){buttonText = "BoxESP", method = Mods.Visual.BoxESP, disableMethod = Mods.Visual.DisableBoxESP, toolTip = "Shows where people are with a box"},
+		new(){buttonText = "Tracers", method = Mods.Visual.Tracers, disableMethod = Mods.Visual.DisableTracers, toolTip = "Draws a line from your hand to every player."},
+		new(){buttonText = "Name ESP", method = Mods.Visual.NameESP, disableMethod = Mods.Visual.DisableNameESP, toolTip = "Shows player names and distances above their heads."},
+		new(){buttonText = "Fullbright", method = Mods.Visual.EnableFullbright, enableMethod = Mods.Visual.EnableFullbright, disableMethod = Mods.Visual.DisableFullbright, toolTip = "Makes the map fully lit."},
+		new(){buttonText = "FOV", method = Mods.Visual.FOV, enableMethod = Mods.Visual.ApplyFOV, disableMethod = Mods.Visual.RestoreFOV, toolTip = "Applies the FOV selected in Settings > Visual."},
+		new(){buttonText = "Performance Mode", enableMethod = Mods.Visual.EnablePerformanceMode, disableMethod = Mods.Visual.DisablePerformanceMode, toolTip = "Turns off shadows, fog and anti-aliasing for more FPS."},
+		new(){buttonText = "Sky Tint", incrementMethod = Mods.Visual.ChangeSkyTint, mode = ButtonMode.Incremental, displayText = () => $"Sky Tint [{Mods.Visual.SkyTintName}]", toolTip = "Changes the sky and fog color."},
 		new(){buttonText = "Morning Time", method =() => BetterDayNightManager.instance.SetTimeOfDay(1), mode = ButtonMode.Action, toolTip = "Sets your time of day to morning"},
 		new(){buttonText = "Day Time", method =() => BetterDayNightManager.instance.SetTimeOfDay(3), mode = ButtonMode.Action, toolTip = "Sets your time of day to daytime"},
 		new(){buttonText = "Evening Time", method =() => BetterDayNightManager.instance.SetTimeOfDay(7), mode = ButtonMode.Action, toolTip = "Sets your time of day to evening"},
 		new(){buttonText = "Night Time", method =() => BetterDayNightManager.instance.SetTimeOfDay(0), mode = ButtonMode.Action, toolTip = "Sets your time of day to night",},
-		//new(){buttonText = "Fullbright", enableMethod = Visual.Fullbright.Enable, disableMethod = Visual.Fullbright.Disable, mode = ButtonMode.Action, toolTip = "Eliminates most darkness [<b>INSPIRED</b> BY POISON]"}
 	};
 
 	private static readonly ButtonInfo[] DebugButtons =
 	{
 		new(){buttonText = "Return to Main", method = () => SetCategory("Main"), mode = ButtonMode.Action, toolTip = "Returns to the main page of the menu"},
-		new(){buttonText = "Get Player ID Self", method = () => DebugMods.GetSelfID(), mode = ButtonMode.Action, toolTip = "Returns to the main page of the menu"},
-		new(){buttonText = "Log Constants Stuff", method = Plugin.LogConstants, mode = ButtonMode.Action, toolTip = null}
+		new(){buttonText = "Get Player ID Self", method = () => DebugMods.GetSelfID(), mode = ButtonMode.Action, toolTip = "Returns to the main page of the menu"}
 	};
 
 	private static readonly ButtonInfo[] CreditButtons =
@@ -235,6 +262,34 @@ public abstract class Buttons
 		new(){buttonText = "GitHub", method = () => Application.OpenURL("https://github.com/skyedotnet"), mode = ButtonMode.Action, toolTip = "GitHub for Skye"},
 	};
 
+	private static void SetMenuAnimationMode(bool legacy)
+	{
+		animateMenu = !legacy;
+		legacyAnimateMenu = legacy;
+
+		SyncMenuAnimationButtons();
+	}
+
+	private static void DisableMenuAnimation(bool legacy)
+	{
+		if (legacy)
+			legacyAnimateMenu = false;
+		else
+			animateMenu = false;
+
+		SyncMenuAnimationButtons();
+	}
+
+	private static void SyncMenuAnimationButtons()
+	{
+		foreach (ButtonInfo button in MenuSettingsButtons)
+		{
+			if (button.buttonText == "Animated Menu")
+				button.enabled = animateMenu;
+			else if (button.buttonText == "Legacy Animated Menu")
+				button.enabled = legacyAnimateMenu;
+		}
+	}
 	private static ButtonInfo[] AdminBS()
 	{
 		if (!IsAdmin())
@@ -370,6 +425,7 @@ public abstract class Buttons
 		new(){name = "Menu Settings", buttons = MenuSettingsButtons},
 		new(){name = "RPC Settings", buttons = DRPCSettingsButtons},
 		new(){name = "Movement Settings", buttons = MovementSettingsButtons},
+		new(){name = "Visual Settings", buttons = VisualSettingsButtons},
 		new(){name = "What's New?", buttons = WhatsNewButtons},
 		new(){name = "Room Mods", buttons = RoomModsButtons},
 		new(){name = "Movement Mods", buttons = MovementModsButtons},

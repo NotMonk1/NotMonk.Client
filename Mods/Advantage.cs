@@ -28,12 +28,17 @@
  */
 
 using GorillaGameModes;
+using Photon.Pun;
 using UnityEngine;
+using UnityEngine.XR;
+using static NotMonk_Client.Menu.Main;
 
 namespace NotMonk_Client.Mods
 {
 	public abstract class Advantage
 	{
+		private static bool tagGunWasPressed;
+
 		public static void TagPlayer(VRRig p)
 		{
 			if (p != GorillaTagger.Instance.offlineVRRig)
@@ -83,6 +88,62 @@ namespace NotMonk_Client.Mods
 			{
 				GorillaTagger.Instance.offlineVRRig.enabled = true;
 			}
+		}
+
+		public static void TagGun()
+		{
+			if (GorillaTagger.Instance == null ||
+				ControllerInputPoller.instance == null ||
+				!PhotonNetwork.InRoom)
+				return;
+
+			var gunData = RenderGun();
+			GameObject pointer = gunData.NewPointer;
+
+			if (pointer == null)
+			{
+				tagGunWasPressed = false;
+
+				return;
+			}
+
+			bool pressed =
+				ControllerInputPoller.TriggerFloat(
+					XRNode.RightHand) > 0.5f;
+
+			if (pressed && !tagGunWasPressed)
+			{
+				Vector3 point =
+					pointer.transform.position;
+
+				VRRig target = null;
+				float closest = 2.5f;
+
+				foreach (VRRig rig in VRRigCache.ActiveRigs)
+				{
+					if (rig == null ||
+						rig == VRRig.LocalRig ||
+						rig == GorillaTagger.Instance.offlineVRRig)
+						continue;
+
+					float distance =
+						Vector3.Distance(
+							point,
+							rig.transform.position +
+							Vector3.up * 0.5f);
+
+					if (distance >= closest)
+						continue;
+
+					closest = distance;
+					target = rig;
+				}
+
+				if (target != null)
+					TagPlayer(target);
+			}
+
+			tagGunWasPressed = pressed;
 		}
 	}
 }

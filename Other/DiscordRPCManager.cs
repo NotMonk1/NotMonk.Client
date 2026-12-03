@@ -9,7 +9,6 @@ using System.Text;
 using System.Threading;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
-using Random = System.Random;
 
 namespace NotMonk_Client.Other.DiscordRPC
 {
@@ -43,17 +42,23 @@ namespace NotMonk_Client.Other.DiscordRPC
 		private static int cachedPid;
 		private static int generation;
 
-		private static string uDetails = "Using NotMonk Client : Gorilla Tag";
-		private static string uState = "Not in a room!";
-		private static bool uInRoom = false;
+		private static string uDetails = "In menus";
+		private static string uState = "Using NotMonk Client";
+		private static bool uInRoom;
+		private static int uPlayers;
+		private static int uMaxPlayers;
+		private static string uRoom = "";
+		private static string uGamemode = "Unknown";
 
 		public static bool Enabled { get; private set; }
-		private static string randomstate;
 
-		private static void Awake()
+		private static string randomState = "Using NotMonk Client";
+
+		private static void PickRandomState()
 		{
-			Random rand = new Random();
-			randomstate = stateSplash[rand.Next(stateSplash.Count)];
+			randomState = stateSplash.Count > 0
+					? stateSplash[UnityEngine.Random.Range(0, stateSplash.Count)]
+					: "Using NotMonk Client";
 		}
 
 		public static void Enable()
@@ -67,6 +72,7 @@ namespace NotMonk_Client.Other.DiscordRPC
 			nextSendAllowed = 0f;
 			lastActivity = null;
 			cachedPid = Process.GetCurrentProcess().Id;
+			PickRandomState();
 
 			lock (pipeLock)
 			{
@@ -148,7 +154,9 @@ namespace NotMonk_Client.Other.DiscordRPC
 			if (!Enabled)
 				return;
 
-			nextUpdate = Time.unscaledTime + 2f;
+			nextUpdate = Time.unscaledTime + 4f;
+			nextSendAllowed = 0f;
+			lastActivity = null;
 			UpdateUnityData();
 			UpdatePresence();
 		}
@@ -158,22 +166,19 @@ namespace NotMonk_Client.Other.DiscordRPC
 			if (!Enabled)
 				return;
 
-			if (Time.unscaledTime >= nextUpdate)
-			{
-				nextUpdate = Time.unscaledTime + 2f;
-				UpdateUnityData();
-				UpdatePresence();
-			}
+			if (Time.unscaledTime < nextUpdate)
+				return;
+
+			nextUpdate = Time.unscaledTime + 4f;
+			UpdateUnityData();
+			UpdatePresence();
 		}
 
 		private static void UpdateUnityData()
 		{
 			bool inRoom = false;
-			string roomName = "Not in a room";
-			string details = "Using NotMonk Client : Gorilla Tag";
-			string state = "Not in a room!";
+			string roomName = "";
 			string gamemode = "Unknown";
-
 			int players = 0;
 			int maxPlayers = 0;
 
@@ -183,34 +188,17 @@ namespace NotMonk_Client.Other.DiscordRPC
 
 				if (inRoom)
 				{
-					roomName = NetworkSystem.Instance.RoomName ?? "Unknown room";
-					players = PhotonNetwork.PlayerList.Length;
+					roomName = NetworkSystem.Instance.RoomName ?? "";
+
+					if (PhotonNetwork.PlayerList != null)
+						players = PhotonNetwork.PlayerList.Length;
 
 					if (PhotonNetwork.CurrentRoom != null)
 						maxPlayers = PhotonNetwork.CurrentRoom.MaxPlayers;
 
-					if (GameMode.instance != null)
+					if (GameMode.instance != null &&
+						GorillaGameManager.instance != null)
 						gamemode = GorillaGameManager.instance.GameType().ToString();
-
-					if (GorillaGameManager.instance != null)
-					{
-						if (NotMonk_Client.Menu.Settings.RPChideRoomCode)
-						{
-							details = "In a room - " + players + "/" + maxPlayers + " - Playing " + gamemode;
-						}
-						else
-						{
-							details = "ROOM " + roomName + " - " + players + "/" + maxPlayers + " - Playing " + gamemode;
-						}
-					}
-					if (NotMonk_Client.Menu.Settings.noSplashText)
-					{
-						state = null;
-					}
-					else
-					{
-						state = randomstate;
-					}
 				}
 			}
 			catch (Exception ex)
@@ -218,11 +206,43 @@ namespace NotMonk_Client.Other.DiscordRPC
 				Debug.LogWarning("[NotMonk Client] Couldn't read room info: " + ex.Message);
 			}
 
+			string details;
+			string state;
+
+			if (inRoom)
+			{
+				string playerCount = maxPlayers > 0
+						? players + "/" + maxPlayers
+						: players.ToString();
+
+				string roomLabel =
+						NotMonk_Client.Menu.Settings.RPChideRoomCode ||
+						string.IsNullOrEmpty(roomName)
+								? "In a room"
+								: "Room " + roomName;
+
+				details = roomLabel + " • " + playerCount + " players";
+				state = NotMonk_Client.Menu.Settings.noSplashText
+						? gamemode
+						: gamemode + " • " + randomState;
+			}
+			else
+			{
+				details = "In the menu";
+				state = NotMonk_Client.Menu.Settings.noSplashText
+						? "Not in a room"
+						: randomState;
+			}
+
 			lock (dataLock)
 			{
 				uDetails = details;
 				uState = state;
 				uInRoom = inRoom;
+				uPlayers = players;
+				uMaxPlayers = maxPlayers;
+				uRoom = roomName;
+				uGamemode = gamemode;
 			}
 		}
 
@@ -231,33 +251,70 @@ namespace NotMonk_Client.Other.DiscordRPC
 			string details;
 			string state;
 			bool inRoom;
+			int players;
+			int maxPlayers;
+			string room;
+			string gamemode;
 
 			lock (dataLock)
 			{
 				details = uDetails;
 				state = uState;
 				inRoom = uInRoom;
+				players = uPlayers;
+				maxPlayers = uMaxPlayers;
+				room = uRoom;
+				gamemode = uGamemode;
 			}
 
 			long startTimestamp = new DateTimeOffset(sessionStart).ToUnixTimeSeconds();
 
+			string partyId =
+					NotMonk_Client.Menu.Settings.RPChideRoomCode ||
+					string.IsNullOrEmpty(room)
+							? "notmonk-private"
+							: "notmonk-" + room;
+
 			string activity =
 				"{"
-				+ "\"details\":\"" + EscapeJson(details) + "\","
-				+ "\"state\":\"" + EscapeJson(state) + "\","
-				+ "\"assets\":{"
+				+ "\"details\":\"" + EscapeJson(Clamp(details, 128)) + "\","
+				+ "\"state\":\"" + EscapeJson(Clamp(state, 128)) + "\",";
+
+			if (inRoom && players > 0)
+			{
+				activity +=
+					"\"party\":{"
+					+ "\"id\":\"" + EscapeJson(Clamp(partyId, 128)) + "\","
+					+ "\"size\":[" + players + "," + Math.Max(maxPlayers, players) + "]"
+					+ "},";
+
+				activity +=
+					"\"assets\":{"
 					+ "\"large_image\":\"image\","
 					+ "\"large_text\":\"NotMonk Client\","
 					+ "\"small_image\":\"gtaglogo\","
-					+ "\"small_text\":\"" + EscapeJson(inRoom ? "Gorilla Tag : In a room" : "Gorilla Tag : Not in a room") + "\""
+					+ "\"small_text\":\"Gorilla Tag • " + EscapeJson(gamemode) + "\""
+					+ "},";
+			}
+			else
+			{
+				activity +=
+					"\"assets\":{"
+					+ "\"large_image\":\"image\","
+					+ "\"large_text\":\"NotMonk Client\","
+					+ "\"small_image\":\"gtaglogo\","
+					+ "\"small_text\":\"Gorilla Tag\""
+					+ "},";
+			}
+
+			activity +=
+				"\"timestamps\":{"
+				+ "\"start\":" + startTimestamp
 				+ "},"
-				+ "\"timestamps\":{"
-					+ "\"start\":" + startTimestamp
-				+ "},"
-				+ "\"buttons\":[{"
-					+ "\"label\":\"Join The Server\","
-					+ "\"url\":\"https://discord.gg\""
-				+ "}]"
+				+ "\"buttons\":["
+					+ "{\"label\":\"Join our Discord\",\"url\":\"https://discord.gg/qAW5Py7p4f\"},"
+					+ "{\"label\":\"Get NotMonk Client\",\"url\":\"https://nmv.skyehub.org\"}"
+				+ "]"
 				+ "}";
 
 			if (activity == lastActivity)
@@ -579,12 +636,24 @@ namespace NotMonk_Client.Other.DiscordRPC
 			return true;
 		}
 
+		private static string Clamp(string value, int maxLength)
+		{
+			if (string.IsNullOrEmpty(value))
+				return "";
+
+			if (value.Length <= maxLength)
+				return value;
+
+			return value.Substring(0, Math.Max(0, maxLength - 3)) + "...";
+		}
+
 		private static string EscapeJson(string input)
 		{
 			if (string.IsNullOrEmpty(input))
 				return "";
 
-			StringBuilder sb = new StringBuilder();
+			StringBuilder sb = new StringBuilder(input.Length + 8);
+
 			foreach (char c in input)
 			{
 				switch (c)
@@ -594,9 +663,17 @@ namespace NotMonk_Client.Other.DiscordRPC
 					case '\n': sb.Append("\\n"); break;
 					case '\r': sb.Append("\\r"); break;
 					case '\t': sb.Append("\\t"); break;
-					default: sb.Append(c); break;
+					case '\b': sb.Append("\\b"); break;
+					case '\f': sb.Append("\\f"); break;
+					default:
+						if (c < ' ')
+							sb.Append("\\u").Append(((int)c).ToString("x4"));
+						else
+							sb.Append(c);
+						break;
 				}
 			}
+
 			return sb.ToString();
 		}
 	}

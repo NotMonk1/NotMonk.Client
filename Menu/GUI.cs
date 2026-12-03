@@ -617,15 +617,29 @@ public sealed class GUI : MonoBehaviour
 			string label = results[i].label;
 			bool isToggle = item.mode == ButtonMode.Toggle;
 			string shown = isToggle ? ((item.enabled ? "●  " : "○  ") + label) : label;
-			UIButton row = CreateButton(contentRoot, shown, 13, isToggle && item.enabled ? PaletteRole.ActiveButton : PaletteRole.Button, () =>
+			Text text;
+			RectTransform rect;
+			if (item.mode == ButtonMode.Label)
 			{
-				if (item.mode != ButtonMode.Incremental) { Main.Toggle(item); BuildContent(); }
-			});
-			RectTransform rect = row.GetComponent<RectTransform>();
+				// A label is plain text, not a disabled-looking button.
+				text = CreateText(contentRoot, shown, 13, FontStyle.Normal, PaletteRole.Text);
+				rect = text.rectTransform;
+				Stretch(rect);
+				rect.offsetMin = new Vector2(14, 0);
+				rect.offsetMax = new Vector2(-12, 0);
+			}
+			else
+			{
+				UIButton row = CreateButton(contentRoot, shown, 13, isToggle && item.enabled ? PaletteRole.ActiveButton : PaletteRole.Button, () =>
+				{
+					if (item.mode != ButtonMode.Incremental) { Main.Toggle(item); BuildContent(); }
+				});
+				rect = row.GetComponent<RectTransform>();
+				text = row.GetComponentInChildren<Text>();
+				text.alignment = TextAnchor.MiddleLeft; text.rectTransform.offsetMin = new Vector2(14, 0); text.rectTransform.offsetMax = new Vector2(-12, 0);
+			}
 			rect.anchorMin = new Vector2(0, 1); rect.anchorMax = new Vector2(1, 1); rect.pivot = new Vector2(.5f, 1);
 			rect.sizeDelta = new Vector2(0, 38); rect.anchoredPosition = new Vector2(0, -((i - start) * 44));
-			Text text = row.GetComponentInChildren<Text>();
-			text.alignment = TextAnchor.MiddleLeft; text.rectTransform.offsetMin = new Vector2(14, 0); text.rectTransform.offsetMax = new Vector2(-12, 0);
 			text.horizontalOverflow = HorizontalWrapMode.Wrap;
 
 			if (item.mode == ButtonMode.Incremental)

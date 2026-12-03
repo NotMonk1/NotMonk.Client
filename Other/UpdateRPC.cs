@@ -36,10 +36,8 @@ namespace NotMonk_Client.Other.DiscordRPC
 			if (refreshAt > 0f && Time.unscaledTime >= refreshAt)
 			{
 				refreshAt = -1f;
-				DiscordRPCManager.Update();
+				DiscordRPCManager.Refresh();
 			}
-
-			DiscordRPCManager.Update();
 		}
 
 		private void TrySubscribe()

@@ -28,6 +28,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using BepInEx;
 using GorillaLocomotion;
@@ -87,6 +88,29 @@ public class Main : MonoBehaviour
 	private static bool menuClosing;
 	private static bool menuShouldDropOnClose;
 
+	private const float MenuButtonSlideDistance = 0.12f;
+	private const float MenuButtonSlideDuration = 0.2f;
+	private const float MenuButtonCloseDuration = 0.15f;
+	private const float MenuButtonSlideStagger = 0.018f;
+	private const int MenuButtonSlideMaxStaggerRows = 5;
+	private const float MenuFrameStartScale = 0.92f;
+	private const float MenuFrameOpenDuration = 0.16f;
+
+	private sealed class MenuButtonSlidePart
+	{
+		public Transform Transform;
+		public Vector3 RestLocalPosition;
+		public Vector3 LocalDownDirection;
+		public float Delay;
+	}
+
+	private static readonly List<MenuButtonSlidePart> menuButtonSlideParts = new();
+	private static bool collectingMenuButtonSlideParts;
+	private static float pendingMenuButtonDelay;
+	private static int menuButtonRowIndex;
+	private static float menuButtonSlideElapsed = float.MaxValue;
+	private static bool menuAnimationWasLegacy;
+
 	private static GameObject searchKeyboard;
 	private static string searchQuery = string.Empty;
 	private static ButtonInfo[] searchResults = Array.Empty<ButtonInfo>();
@@ -98,6 +122,7 @@ public class Main : MonoBehaviour
 	public static Text fpsObject;
 
 	private static GameObject GunPointer;
+	private static bool mouseGunWasActive;
 	private static LineRenderer GunLine;
 
 	// Data
@@ -517,6 +542,11 @@ public class Main : MonoBehaviour
 							90f);
 		}
 
+		menuButtonSlideParts.Clear();
+		menuButtonRowIndex = 0;
+		pendingMenuButtonDelay = 0f;
+		collectingMenuButtonSlideParts = true;
+
 		// Disconnect
 		if (disconnectButton)
 		{
@@ -639,16 +669,42 @@ public class Main : MonoBehaviour
 							180f,
 							90f,
 							90f);
+
+			pendingMenuButtonDelay = 0f;
+			RegisterMenuButtonSlidePart(
+					disconnectbutton.transform);
+			RegisterMenuButtonSlidePart(
+					disconnectTransform);
 		}
 
 		CreateMenuButtons();
 
-		if (animateMenu &&
+		collectingMenuButtonSlideParts = false;
+
+		menuAnimationWasLegacy = legacyAnimateMenu;
+
+		if (MenuAnimationsEnabled &&
 			playOpenAnimation)
 		{
-			menu.transform.localScale =
-					MenuScale *
-					0.01f;
+			if (legacyAnimateMenu)
+			{
+				menu.transform.localScale =
+						MenuScale *
+						0.01f;
+			}
+			else
+			{
+				menuButtonSlideElapsed = 0f;
+				menu.transform.localScale =
+						MenuScale *
+						MenuFrameStartScale;
+				ApplyMenuButtonSlide(1f);
+			}
+		}
+		else if (!legacyAnimateMenu)
+		{
+			menuButtonSlideElapsed = float.MaxValue;
+			ApplyMenuButtonSlide(0f);
 		}
 	}
 
@@ -852,6 +908,8 @@ public class Main : MonoBehaviour
 			float buttonPosition,
 			float textPosition)
 	{
+		pendingMenuButtonDelay = 0f;
+
 		CreateButtonObject(
 				button,
 				new Vector3(
@@ -914,6 +972,9 @@ public class Main : MonoBehaviour
 						180f,
 						90f,
 						90f);
+
+		RegisterMenuButtonSlidePart(
+				component);
 	}
 
 	private static void CreateSearchKeyboard()
@@ -1185,6 +1246,12 @@ public class Main : MonoBehaviour
 			float offset,
 			ButtonInfo method)
 	{
+		pendingMenuButtonDelay =
+				Mathf.Min(
+						menuButtonRowIndex++,
+						MenuButtonSlideMaxStaggerRows) *
+				MenuButtonSlideStagger;
+
 		float zPosition =
 				0.28f -
 				offset;
@@ -1263,16 +1330,20 @@ public class Main : MonoBehaviour
 			return;
 		}
 
-		CreateButtonObject(
-				method,
-				buttonSize,
-				new Vector3(
-						0.56f,
-						0f,
-						zPosition),
-				true,
-				false,
-				false);
+		// Labels are text-only: do not create a button mesh or collider for them.
+		if (method.mode != ButtonMode.Label)
+		{
+			CreateButtonObject(
+					method,
+					buttonSize,
+					new Vector3(
+							0.56f,
+							0f,
+							zPosition),
+					true,
+					false,
+					false);
+		}
 
 		CreateButtonText(
 				method.GetDisplayText(),
@@ -1340,6 +1411,9 @@ public class Main : MonoBehaviour
 		colorChanger.spatialGradient = method.useGradient ?? buttonGradients;
 		colorChanger.verticalGradient = verticalButtonGradients;
 
+		RegisterMenuButtonSlidePart(
+				buttonObject.transform);
+
 		return buttonObject;
 	}
 
@@ -1388,6 +1462,9 @@ public class Main : MonoBehaviour
 						180f,
 						90f,
 						90f);
+
+		RegisterMenuButtonSlidePart(
+				component);
 	}
 
 	private static void CreateOutline(
@@ -1430,6 +1507,9 @@ public class Main : MonoBehaviour
 
 		ColorChanger colorChanger = outline.AddComponent<ColorChanger>();
 		colorChanger.colors = outlineColor;
+
+		RegisterMenuButtonSlidePart(
+				outline.transform);
 	}
 
 	public static void RecreateMenu()
@@ -1661,21 +1741,49 @@ public class Main : MonoBehaviour
 		if (menu == null)
 			return;
 
-		Vector3 targetScale =
-				menuClosing
-						? Vector3.zero
-						: MenuScale;
-
-		if (!animateMenu)
+		if (!MenuAnimationsEnabled)
 		{
+			menuButtonSlideElapsed = float.MaxValue;
+			ApplyMenuButtonSlide(menuClosing ? 1f : 0f);
+
 			menu.transform.localScale =
-					targetScale;
+					menuClosing
+							? Vector3.zero
+							: MenuScale;
 
 			if (menuClosing)
 				FinishCloseMenu();
 
 			return;
 		}
+
+		// Switching styles mid-animation should not leave the menu
+		// or its buttons stuck halfway through another animation.
+		if (menuAnimationWasLegacy !=
+			legacyAnimateMenu)
+		{
+			menuAnimationWasLegacy =
+					legacyAnimateMenu;
+
+			menuButtonSlideElapsed = float.MaxValue;
+			ApplyMenuButtonSlide(0f);
+
+			if (!legacyAnimateMenu)
+				menu.transform.localScale = MenuScale;
+		}
+
+		if (legacyAnimateMenu)
+			UpdateLegacyMenuAnimation();
+		else
+			UpdateCleanMenuAnimation();
+	}
+
+	private static void UpdateLegacyMenuAnimation()
+	{
+		Vector3 targetScale =
+				menuClosing
+						? Vector3.zero
+						: MenuScale;
 
 		float interpolation =
 				1f -
@@ -1699,6 +1807,160 @@ public class Main : MonoBehaviour
 		FinishCloseMenu();
 	}
 
+	private static void UpdateCleanMenuAnimation()
+	{
+		float step =
+				Mathf.Min(
+						Time.unscaledDeltaTime,
+						0.05f);
+
+		menuButtonSlideElapsed +=
+				step;
+
+		if (menuClosing)
+		{
+			float t =
+					Mathf.Clamp01(
+							menuButtonSlideElapsed /
+							MenuButtonCloseDuration);
+
+			// Ease-in on close: buttons drop away quickly and the
+			// frame shrinks a touch before it is removed.
+			float eased = t * t * t;
+
+			ApplyMenuButtonSlide(eased);
+
+			menu.transform.localScale =
+					MenuScale *
+					Mathf.Lerp(
+							1f,
+							MenuFrameStartScale,
+							eased);
+
+			if (t >= 1f)
+			{
+				menu.transform.localScale = Vector3.zero;
+				FinishCloseMenu();
+			}
+
+			return;
+		}
+
+		ApplyMenuButtonOpenSlide();
+
+		float frameTime =
+				Mathf.Clamp01(
+						menuButtonSlideElapsed /
+						MenuFrameOpenDuration);
+
+		menu.transform.localScale =
+				MenuScale *
+				Mathf.Lerp(
+						MenuFrameStartScale,
+						1f,
+						EaseOutCubic(frameTime));
+	}
+
+	private static void RegisterMenuButtonSlidePart(
+			Transform target)
+	{
+		if (!collectingMenuButtonSlideParts ||
+			target == null ||
+			target.parent == null ||
+			menu == null)
+			return;
+
+		Vector3 worldDown =
+				-menu.transform.TransformDirection(
+						Vector3.forward);
+
+		Vector3 localDown =
+				target.parent.InverseTransformDirection(
+						worldDown);
+
+		float parentScale =
+				Mathf.Max(
+						0.0001f,
+						Mathf.Abs(target.parent.lossyScale.z));
+
+		float localDistance =
+				MenuButtonSlideDistance /
+				parentScale;
+
+		menuButtonSlideParts.Add(
+				new MenuButtonSlidePart
+				{
+					Transform = target,
+					RestLocalPosition = target.localPosition,
+					LocalDownDirection = localDown * localDistance,
+					Delay = pendingMenuButtonDelay,
+				});
+	}
+
+	private static void ApplyMenuButtonOpenSlide()
+	{
+		float maxDelay =
+				MenuButtonSlideMaxStaggerRows *
+				MenuButtonSlideStagger;
+
+		if (menuButtonSlideElapsed >=
+			MenuButtonSlideDuration + maxDelay)
+		{
+			ApplyMenuButtonSlide(0f);
+			return;
+		}
+
+		foreach (MenuButtonSlidePart part in menuButtonSlideParts)
+		{
+			if (part.Transform == null)
+				continue;
+
+			float localTime =
+					Mathf.Clamp01(
+							(menuButtonSlideElapsed - part.Delay) /
+							MenuButtonSlideDuration);
+
+			float amount =
+					1f -
+					EaseOutBack(localTime);
+
+			part.Transform.localPosition =
+					part.RestLocalPosition +
+					part.LocalDownDirection * amount;
+		}
+	}
+
+	private static void ApplyMenuButtonSlide(float amount)
+	{
+		foreach (MenuButtonSlidePart part in menuButtonSlideParts)
+		{
+			if (part.Transform == null)
+				continue;
+
+			part.Transform.localPosition =
+					part.RestLocalPosition +
+					part.LocalDownDirection * amount;
+		}
+	}
+
+	private static float EaseOutCubic(float t)
+	{
+		float p = 1f - t;
+		return 1f - p * p * p;
+	}
+
+	private static float EaseOutBack(float t)
+	{
+		const float overshoot = 0.7f;
+		const float c3 = overshoot + 1f;
+
+		float p = t - 1f;
+
+		return 1f +
+			   c3 * p * p * p +
+			   overshoot * p * p;
+	}
+
 	private static void BeginCloseMenu(bool shouldDrop)
 	{
 		if (menu == null ||
@@ -1710,6 +1972,9 @@ public class Main : MonoBehaviour
 
 		menuShouldDropOnClose =
 				shouldDrop;
+
+		menuButtonSlideElapsed =
+				0f;
 
 		if (searchRoot != null &&
 			menu.transform.parent ==
@@ -1737,7 +2002,7 @@ public class Main : MonoBehaviour
 							0);
 		}
 
-		if (!animateMenu)
+		if (!MenuAnimationsEnabled)
 			FinishCloseMenu();
 	}
 
@@ -1751,6 +2016,9 @@ public class Main : MonoBehaviour
 
 		menuShouldDropOnClose =
 				false;
+
+		menuButtonSlideElapsed =
+				0f;
 
 		Rigidbody rigidbody =
 				menu.GetComponent<Rigidbody>();
@@ -1771,6 +2039,9 @@ public class Main : MonoBehaviour
 		bool dropped = menuShouldDropOnClose;
 		menuShouldDropOnClose = false;
 
+		menuButtonSlideParts.Clear();
+		menuButtonSlideElapsed = float.MaxValue;
+
 		DestroyReferences();
 
 		GameObject shoulderCamera =
@@ -1783,7 +2054,7 @@ public class Main : MonoBehaviour
 			  ?.gameObject
 			   .SetActive(true);
 
-		if (dropped && !animateMenu)
+		if (dropped && !MenuAnimationsEnabled)
 			Destroy(oldMenu, 2f);
 		else
 			Destroy(oldMenu);
@@ -1929,6 +2200,8 @@ public class Main : MonoBehaviour
 	{
 		switch (target.mode)
 		{
+			case ButtonMode.Label:
+				return;
 			case ButtonMode.Toggle:
 				{
 					target.enabled = !target.enabled;
@@ -2450,6 +2723,24 @@ public class Main : MonoBehaviour
 			int? overrideLayerMask = null,
 			GunSettings settings = null)
 	{
+		// Automatically use mouse aiming in desktop mode.
+		// In VR, keep using the original controller-based gun.
+		if (!XRSettings.isDeviceActive)
+		{
+			if (Mouse.current != null && Mouse.current.rightButton.isPressed)
+			{
+				mouseGunWasActive = true;
+				return RenderMouseGunInternal(overrideLayerMask, settings);
+			}
+
+			// Hide the desktop gun whenever right-click is released.
+			mouseGunWasActive = false;
+			HideGun();
+			return (default(RaycastHit), null);
+		}
+
+		// VR path: original controller-based implementation.
+		mouseGunWasActive = false;
 		GunSettings currentSettings = settings ?? gunSettings;
 
 		Transform gunTransform = currentSettings.hand == XRNode.LeftHand
@@ -2550,7 +2841,148 @@ public class Main : MonoBehaviour
 		return (ray, GunPointer);
 	}
 
+
+	/// <summary>
+	/// Desktop-mouse version of the existing Gun LIB renderer.
+	/// Hold right mouse to aim; the ray follows the cursor.
+	/// Left mouse changes the pointer to its active color.
+	/// The returned RaycastHit is for the mod to use for its own action.
+	/// </summary>
+	private static (RaycastHit Ray, GameObject NewPointer) RenderMouseGunInternal(
+			int? overrideLayerMask,
+			GunSettings settings)
+	{
+		// Use the actual desktop gameplay camera. TPC is the shoulder camera
+		// used by the menu and may be moved off-screen during initialization.
+		Camera mouseCamera = Camera.main;
+
+		// Fall back to TPC only when it is a usable camera.
+		if (mouseCamera == null && TPC != null &&
+			TPC.gameObject.activeInHierarchy &&
+			TPC.transform.position.sqrMagnitude < 100000f)
+		{
+			mouseCamera = TPC;
+		}
+
+		// Hide the shared visuals when aiming is not active or no camera exists.
+		if (mouseCamera == null ||
+			Mouse.current == null ||
+			!Mouse.current.rightButton.isPressed)
+		{
+			HideGun();
+			return (default(RaycastHit), null);
+		}
+
+		GunSettings currentSettings = settings ?? gunSettings;
+
+		// Convert the desktop cursor position into a world-space camera ray.
+		Ray mouseRay = mouseCamera.ScreenPointToRay(
+				Mouse.current.position.ReadValue());
+
+		Vector3 startPosition = mouseCamera.transform.position;
+		Vector3 rayOrigin = mouseRay.origin;
+		Vector3 direction = mouseRay.direction;
+
+		bool didHit;
+		RaycastHit ray = default;
+
+		// Use the same raycast filtering as the original VR Gun LIB.
+		if (overrideLayerMask.HasValue)
+		{
+			didHit = Physics.Raycast(
+					rayOrigin,
+					direction,
+					out ray,
+					currentSettings.maxDistance,
+					overrideLayerMask.Value,
+					QueryTriggerInteraction.Ignore);
+		}
+		else
+		{
+			didHit = GunRaycast(
+					rayOrigin,
+					direction,
+					currentSettings.maxDistance,
+					out ray);
+		}
+
+		// Put the pointer at the hit point, or at max range if nothing was hit.
+		Vector3 endPosition = didHit
+				? ray.point
+				: rayOrigin + direction * currentSettings.maxDistance;
+
+		// Create the pointer once and reuse it.
+		if (GunPointer == null)
+		{
+			GunPointer = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+			Destroy(GunPointer.GetComponent<Collider>());
+
+			Renderer pointerRenderer = GunPointer.GetComponent<Renderer>();
+			pointerRenderer.material = new Material(Shader.Find("GUI/Text Shader"));
+		}
+
+		GunPointer.SetActive(true);
+		GunPointer.transform.position = endPosition;
+		GunPointer.transform.localScale =
+				Vector3.one * currentSettings.pointerSize;
+
+		Renderer currentPointerRenderer = GunPointer.GetComponent<Renderer>();
+		currentPointerRenderer.enabled = currentSettings.showPointer;
+
+		// Left mouse is the activation input for the mouse version.
+		bool pressed = Mouse.current.leftButton.isPressed;
+
+		ExtGradient pointerColors = pressed
+				? currentSettings.pointerActiveColor ?? buttonColors[1]
+				: currentSettings.pointerIdleColor ?? buttonColors[0];
+
+		currentPointerRenderer.material.color = pointerColors.GetCurrentColor();
+
+		// Reuse the same LineRenderer used by the VR version.
+		if (GunLine == null)
+		{
+			GameObject lineObject = new($"{Constants.Name}_MouseGunLine");
+
+			GunLine = lineObject.AddComponent<LineRenderer>();
+			GunLine.useWorldSpace = true;
+			GunLine.numCapVertices = 4;
+			GunLine.numCornerVertices = 4;
+			GunLine.material = new Material(Shader.Find("GUI/Text Shader"));
+		}
+
+		GunLine.gameObject.SetActive(true);
+
+		ExtGradient lineColors = currentSettings.lineColor ?? backgroundColor;
+		GunLine.startColor = lineColors.GetCurrentColor();
+		GunLine.endColor = lineColors.GetCurrentColor(0.5f);
+		GunLine.startWidth = currentSettings.lineWidth;
+		GunLine.endWidth = currentSettings.lineWidth;
+
+		// Keep all existing line styles: Straight, Curve, and Wave.
+		RenderGunLine(
+				startPosition,
+				endPosition,
+				mouseCamera.transform,
+				currentSettings);
+
+		return (ray, GunPointer);
+	}
+
+	/// <summary>
+	/// Hides the shared gun visuals. Call this when a mod is disabled
+	/// and will no longer call RenderGun().
+	/// </summary>
+	public static void HideGun()
+	{
+		if (GunPointer != null)
+			GunPointer.SetActive(false);
+
+		if (GunLine != null)
+			GunLine.gameObject.SetActive(false);
+	}
+
 	private static bool GunRaycast(
+
 					Vector3 origin,
 					Vector3 direction,
 					float maxDistance,
