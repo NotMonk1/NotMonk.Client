@@ -2208,7 +2208,7 @@ public class Main : MonoBehaviour
 					bool enabled = target.enabled;
 					if (enabled)
 					{
-						NotifiLib.SendNotification("<color=#B8B8B8>♡</color> <color=#7CFF9B>ENABLED</color> <color=white>" + target.toolTip + "</color>");
+						NotifiLib.SendNotification("<color=#B8B8B8>✦</color> <color=#7CFF9B>ENABLED</color> <color=white>" + target.toolTip + "</color>");
 						bool flag = target.enableMethod != null;
 						if (flag)
 						{
@@ -2224,7 +2224,7 @@ public class Main : MonoBehaviour
 					}
 					else
 					{
-						NotifiLib.SendNotification("<color=#B8B8B8>♡</color> <color=#FF7C7C>DISABLED</color> <color=white>" + target.toolTip + "</color>");
+						NotifiLib.SendNotification("<color=#B8B8B8>✦</color> <color=#FF7C7C>DISABLED</color> <color=white>" + target.toolTip + "</color>");
 						bool flag2 = target.disableMethod != null;
 						if (flag2)
 						{
