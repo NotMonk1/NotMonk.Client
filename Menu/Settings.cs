@@ -30,6 +30,8 @@
 using System;
 using NotMonk_Client.Classes;
 using UnityEngine;
+using System.IO;
+using BepInEx;
 
 namespace NotMonk_Client.Menu;
 
@@ -601,10 +603,9 @@ public class Settings
     [SavedSetting] public static float menuCornerRadius = 0.06f;
     [SavedSetting] public static float outlineThickness = 0.018f;
 
-	[SavedSetting/*(OnLoaded = nameof())*/] public static Font currentFont = Resources.GetBuiltinResource(typeof(Font), "Arial.ttf") as Font;
+    [SavedSetting]
+    public static Font currentFont = FontFixer.LoadFont(Path.Combine(Paths.PluginPath, "NotMonk Client/Fonts/font.bundle"));
 	//public static Font currentFont = Font.CreateDynamicFontFromOSFont("Arial", 24);
-
-	public static string isMaster = "You're Not Master";
 
 	[SavedSetting] public static bool fpsCounter       = true;
     [SavedSetting] public static bool disconnectButton = true;

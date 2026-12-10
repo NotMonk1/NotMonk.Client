@@ -51,12 +51,14 @@ It's also s to make my code not look like AI slop (it's not, I swear T-T).
 
 ## 💻 Operating System Compatibility
 
-| Operating System | Menu Support | Tested |
-|:---|:---:|:---:|
-| <img src="Assets/README/windows10.png" height="20" alt="Windows 10"> Windows 10 | Works | ✔️ |
-| <img src="Assets/README/windows11.png" height="20" alt="Windows 11"> Windows 11 | Works | ✔️ |
-| <img src="Assets/README/apple.png" height="20" alt="Apple"> macOS | Unknown | ❌ |
-| <img src="Assets/README/linux.png" height="20" alt="Linux"> Linux | Unknown | ❌ |
+| Operating System | Menu Support | Mods | Tested |
+|:---|:---:|:---:|:---:|
+| <img src="Assets/README/windows10.png" height="20" alt="Windows 10"> Windows 10 | Works | ✔️ |   ✔️     |
+| <img src="Assets/README/windows11.png" height="20" alt="Windows 11"> Windows 11 | Works | ✔️ | ✔️ |
+| <img src="Assets/README/linux.png" height="20" alt="Linux"> Linux | Works |❓|✔️|
+| <img src="Assets/README/apple.png" height="20" alt="Apple"> macOS | Unknown |❓|❌|
+
+<sub>✔️ - Works ❓ - Not Tested (properly) ❌ - Not Working
 
 <sub>Compatibility information is based on current testing, not guaranteed support.</sub>
 

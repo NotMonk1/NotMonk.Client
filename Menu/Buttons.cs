@@ -204,7 +204,7 @@ public abstract class Buttons
 	private static readonly ButtonInfo[] MasterModsButtons =
 	{
 		new(){buttonText = "Return to Main", method = () => SetCategory("Main"), mode = ButtonMode.Action, toolTip = "Returns to the main page of the menu"},
-		new(){buttonText = "You're Not Master", mode = ButtonMode.Label, overlapText = isMaster},
+		new(){buttonText = "You're Not Master", mode = ButtonMode.Label, overlapText = "babybomb"},
 		//new(){buttonText = "Spawn Lucy", method = OPMods.SpawnLucy, mode = ButtonMode.Action, toolTip = "Spawns a blue lucy [<b>INSPIRED</b> BY POISON]"},
 		//new(){buttonText = "Spawn Red Lucy", method = OPMods.SpawnRedLucy, mode = ButtonMode.Action, toolTip = "Spawns a red lucy [<b>INSPIRED</b> BY POISON]"},
 		//new(){buttonText = "Despawn Lucy", method = OPMods.DespawnLucy, mode = ButtonMode.Action, toolTip = "Despawns lucy [<b>INSPIRED</b> BY POISON]"},
@@ -232,6 +232,7 @@ public abstract class Buttons
 		new(){buttonText = "Day Time", method =() => BetterDayNightManager.instance.SetTimeOfDay(3), mode = ButtonMode.Action, toolTip = "Sets your time of day to daytime"},
 		new(){buttonText = "Evening Time", method =() => BetterDayNightManager.instance.SetTimeOfDay(7), mode = ButtonMode.Action, toolTip = "Sets your time of day to evening"},
 		new(){buttonText = "Night Time", method =() => BetterDayNightManager.instance.SetTimeOfDay(0), mode = ButtonMode.Action, toolTip = "Sets your time of day to night",},
+		// Fullbright, Sky Tint, FOV, and Performance Mode are fucked....
 	};
 
 	private static readonly ButtonInfo[] DebugButtons =

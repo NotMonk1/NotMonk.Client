@@ -21,14 +21,14 @@ public static class TelemetryPatches
                 false;
     }
 
-    [HarmonyPatch(typeof(GorillaTelemetry), nameof(GorillaTelemetry.FlushMothershipTelemetry))]
+    [HarmonyPatch(typeof(GorillaTelemetry), "FlushMothershipTelemetry")]
     private static class GorillaTelemetryFlushPatch
     {
         private static bool Prefix() =>
                 false;
     }
 
-    [HarmonyPatch(typeof(Gorillanalytics), nameof(Gorillanalytics.UploadGorillanalytics))]
+    [HarmonyPatch(typeof(Gorillanalytics), "UploadGorillanalytics")]
     private static class GorillanalyticsUploadPatch
     {
         private static bool Prefix() =>
@@ -60,7 +60,7 @@ public static class TelemetryPatches
         }
     }
 
-    [HarmonyPatch(typeof(LckTelemetryClient), nameof(LckTelemetryClient.SendTelemetry))]
+    [HarmonyPatch("Liv.Lck.Telemetry.LckTelemetryClient", "SendTelemetry")]
     private static class LckTelemetryPatch
     {
         private static bool Prefix() =>

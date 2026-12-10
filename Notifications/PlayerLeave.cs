@@ -11,6 +11,7 @@ namespace Puppy.Patches
 	public class LeavePatch : MonoBehaviour
 	{
 		private static Player a;
+		private static bool hasBeenNotified;
 
 		private static void Prefix(Player otherPlayer)
 		{
@@ -28,8 +29,15 @@ namespace Puppy.Patches
 
 				if (NetworkSystem.Instance.IsMasterClient)
 				{
-					NotifiLib.SendNotification("<b><color=yellow>YOU ARE MASTER CLIENT</color></b>");
-					isMaster = "You're Master Client";
+					if (!hasBeenNotified)
+					{
+						NotifiLib.SendNotification("<b><color=yellow>YOU ARE MASTER CLIENT</color></b>");
+						hasBeenNotified = true;
+					}
+				}
+				else
+				{
+					hasBeenNotified = false;
 				}
 
 				a = otherPlayer;

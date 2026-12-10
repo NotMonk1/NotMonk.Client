@@ -47,7 +47,7 @@ using Random = UnityEngine.Random;
 
 namespace NotMonk_Client.Menu;
 
-[HarmonyPatch(typeof(GTPlayer), nameof(GTPlayer.LateUpdate))]
+[HarmonyPatch(typeof(GTPlayer), "LateUpdate")]
 public class Main : MonoBehaviour
 {
 
@@ -2739,9 +2739,20 @@ public class Main : MonoBehaviour
 			return (default(RaycastHit), null);
 		}
 
-		// VR path: original controller-based implementation.
+		// VR path: only render the gun while the selected hand's grip is held.
 		mouseGunWasActive = false;
 		GunSettings currentSettings = settings ?? gunSettings;
+
+		bool gripPressed =
+				currentSettings.hand == XRNode.LeftHand
+						? ControllerInputPoller.instance.leftControllerGripFloat > 0.5f
+						: ControllerInputPoller.instance.rightControllerGripFloat > 0.5f;
+
+		if (!gripPressed)
+		{
+			HideGun();
+			return (default(RaycastHit), null);
+		}
 
 		Transform gunTransform = currentSettings.hand == XRNode.LeftHand
 										 ? GorillaTagger.Instance.leftHandTransform

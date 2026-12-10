@@ -30,7 +30,6 @@
 using BepInEx;
 using GorillaLocomotion;
 using NotMonk_Client.Classes;
-using PlayFab.ClientModels;
 using Puppy.Notifications;
 using System.Collections.Generic;
 using UnityEngine;
@@ -45,6 +44,8 @@ namespace NotMonk_Client.Mods
 		private static GameObject platl;
 		private static GameObject platr;
 
+		// ignore ts this is js so my vs isn't cluttered asf
+		#region Variables
 		public static float armlength { get; private set; }
 		public static bool previousTeleportTrigger;
 		public static float startX = -1f;
@@ -75,6 +76,9 @@ namespace NotMonk_Client.Mods
 
 		private static bool platformGunWasPressed;
 
+		private static bool hasSetCheckpoint = false;
+		#endregion
+
 		public static void StickyPlatforms()
 		{
 			if (ControllerInputPoller.instance == null)
@@ -97,23 +101,47 @@ namespace NotMonk_Client.Mods
 
 		public static void Checkpoints()
 		{
+			if (ControllerInputPoller.instance == null)
+				return;
+
 			if (ControllerInputPoller.instance.leftControllerTriggerButton)
 			{
 				if (GTPlayer.Instance == null)
 					return;
-				position = GTPlayer.Instance.transform.position;
-				rotation = GTPlayer.Instance.transform.rotation;
 
-				NotifiLib.SendNotification("Checkpoint saved!");
-				return;
+				if (!hasSetCheckpoint)
+				{
+					position = GTPlayer.Instance.transform.position;
+					rotation = GTPlayer.Instance.transform.rotation;
+					NotifiLib.SendNotification("Checkpoint saved!");
+					hasSetCheckpoint = true;
+				}
+				else
+				{
+					NotifiLib.SendNotification("Checkpoint already set. Reset with trigger + grip.");
+				}
 			}
 
 			if (ControllerInputPoller.instance.leftGrab)
 			{
 				if (GTPlayer.Instance == null)
 					return;
-				GTPlayer.Instance.TeleportTo(position, rotation);
-				GorillaTagger.Instance.rigidbody.linearVelocity = Vector3.zero;
+				if (hasSetCheckpoint)
+				{
+					GTPlayer.Instance.TeleportTo(position, rotation);
+					GorillaTagger.Instance.rigidbody.linearVelocity = Vector3.zero;
+				}
+			}
+
+			if (ControllerInputPoller.instance.leftControllerTriggerButton &&
+				ControllerInputPoller.instance.leftGrab)
+			{
+				if (hasSetCheckpoint)
+				{
+					hasSetCheckpoint = false;
+					NotifiLib.SendNotification("Checkpoint cleared.");
+					return;
+				}
 			}
 		}
 
@@ -231,13 +259,13 @@ namespace NotMonk_Client.Mods
 			if (ControllerInputPoller.instance == null)
 				return;
 
-			bool leftGrip =
+			bool leftTrigger =
 				ControllerInputPoller.instance.leftControllerTriggerButton;
 
-			bool rightGrip =
+			bool rightTrigger =
 				ControllerInputPoller.instance.rightControllerTriggerButton;
 
-			if (leftGrip)
+			if (leftTrigger)
 			{
 				if (platl == null)
 				{
@@ -259,7 +287,7 @@ namespace NotMonk_Client.Mods
 				platl = null;
 			}
 
-			if (rightGrip)
+			if (rightTrigger)
 			{
 				if (platr == null)
 				{
@@ -316,41 +344,52 @@ namespace NotMonk_Client.Mods
 			previousTeleportTrigger = triggerPressed;
 		}
 
+		// just. fucked... - maybe fixed??
 		internal class SpeedBoostClahhh
 		{
 			public static float previousJumpMultiplier;
 			public static float previousMaxJumpSpeed;
 
-			private static float boostSpeed = Settings.Movement.speedBoost;
 			private static bool isEnabled;
+			private static GTPlayer cachedPlayer;
 
 			public static void SpeedBoost()
 			{
-				if (GTPlayer.Instance == null || isEnabled)
+				GTPlayer player = GTPlayer.Instance;
+
+				if (player == null)
 					return;
 
-				previousMaxJumpSpeed = GTPlayer.Instance.maxJumpSpeed;
-				previousJumpMultiplier = GTPlayer.Instance.jumpMultiplier;
+				if (!isEnabled || cachedPlayer != player)
+				{
+					cachedPlayer = player;
 
-				boostSpeed = Settings.Movement.speedBoost;
+					previousMaxJumpSpeed = player.maxJumpSpeed;
+					previousJumpMultiplier = player.jumpMultiplier;
 
-				GTPlayer.Instance.maxJumpSpeed = boostSpeed;
-				GTPlayer.Instance.jumpMultiplier = 9f;
+					isEnabled = true;
+				}
 
-				isEnabled = true;
+				player.maxJumpSpeed = Settings.Movement.speedBoost;
+				player.jumpMultiplier = 9f;
 			}
 
 			public static void Disable()
 			{
-				if (GTPlayer.Instance == null || !isEnabled)
+				if (!isEnabled)
 					return;
 
-				GTPlayer.Instance.maxJumpSpeed = previousMaxJumpSpeed;
-				GTPlayer.Instance.jumpMultiplier = previousJumpMultiplier;
+				if (cachedPlayer != null)
+				{
+					cachedPlayer.maxJumpSpeed = previousMaxJumpSpeed;
+					cachedPlayer.jumpMultiplier = previousJumpMultiplier;
+				}
 
+				cachedPlayer = null;
 				isEnabled = false;
 			}
 		}
+
 
 		public static void DefGrav()
 		{
@@ -390,7 +429,8 @@ namespace NotMonk_Client.Mods
 			GTPlayer.Instance.transform.localScale = Vector3.one;
 		}
 
-
+		// issue: WASD has gravity - this means that the rig
+		// will fall to the ground if not holding space.  - may have fixed??
 		public static void WASDFly()
 		{
 			var player = GTPlayer.Instance;
@@ -453,8 +493,8 @@ namespace NotMonk_Client.Mods
 			if (body != null && movement.sqrMagnitude > 0f)
 			{
 				movement.Normalize();
-				body.transform.position +=
-					movement * (speed * Time.deltaTime);
+				body.MovePosition(body.position + movement * speed * Time.deltaTime);
+
 			}
 
 			var rig = VRRig.LocalRig;
@@ -518,13 +558,17 @@ namespace NotMonk_Client.Mods
 			}
 		}
 
+		// issue: ts js dont work - may have fixed??
 		public static void AirJump()
 		{
 			if (GTPlayer.Instance == null ||
 				GorillaTagger.Instance == null ||
 				GorillaTagger.Instance.rigidbody == null ||
 				ControllerInputPoller.instance == null)
+			{
+				airJumpWasPressed = false;
 				return;
+			}
 
 			bool pressed =
 				ControllerInputPoller.instance.rightControllerPrimaryButton;
@@ -539,14 +583,10 @@ namespace NotMonk_Client.Mods
 				!grounded &&
 				airJumpsLeft > 0)
 			{
-				Rigidbody body =
-					GorillaTagger.Instance.rigidbody;
+				Rigidbody body = GorillaTagger.Instance.rigidbody;
 
-				Vector3 velocity =
-					body.linearVelocity;
-
-				velocity.y =
-					Mathf.Max(velocity.y, 0f) + 7f;
+				Vector3 velocity = body.linearVelocity;
+				velocity.y = Mathf.Max(velocity.y, 0f) + 7f;
 
 				body.linearVelocity = velocity;
 
@@ -555,6 +595,7 @@ namespace NotMonk_Client.Mods
 
 			airJumpWasPressed = pressed;
 		}
+
 
 		private static bool IsGrounded()
 		{
@@ -577,6 +618,7 @@ namespace NotMonk_Client.Mods
 				QueryTriggerInteraction.Ignore);
 		}
 
+		// gravity just don't fucking work T-T
 		public static void EnableLowGravity()
 		{
 			if (!gravityCaptured)
@@ -599,6 +641,7 @@ namespace NotMonk_Client.Mods
 			gravityCaptured = false;
 		}
 
+		// works - but funky (ehh)
 		public static void WallClimb()
 		{
 			if (GorillaTagger.Instance == null ||
@@ -659,6 +702,7 @@ namespace NotMonk_Client.Mods
 			}
 		}
 
+		// works!! 
 		public static void PlatformGun()
 		{
 			if (GTPlayer.Instance == null ||

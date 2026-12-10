@@ -196,8 +196,8 @@ namespace NotMonk_Client.Other.DiscordRPC
 					if (PhotonNetwork.CurrentRoom != null)
 						maxPlayers = PhotonNetwork.CurrentRoom.MaxPlayers;
 
-					if (GameMode.instance != null &&
-						GorillaGameManager.instance != null)
+					if (GameMode.ActiveGameMode != null &&
+					    GorillaGameManager.instance != null)
 						gamemode = GorillaGameManager.instance.GameType().ToString();
 				}
 			}

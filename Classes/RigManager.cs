@@ -15,7 +15,7 @@ namespace NotMonk_Client.Classes
         {
             while (true)
             {
-                VRRig random = VRRigCache.m_activeRigs[Random.Range(0, VRRigCache.m_activeRigs.Count - 1)];
+                VRRig random = VRRigCache.ActiveRigs[Random.Range(0, VRRigCache.ActiveRigs.Count - 1)];
 
                 if (includeSelf || random != VRRig.LocalRig)
                     return random;
@@ -27,7 +27,7 @@ namespace NotMonk_Client.Classes
         {
             float num    = float.MaxValue;
             VRRig outRig = null;
-            foreach (VRRig vrrig in VRRigCache.m_activeRigs.Where(vrrig => Vector3.Distance(GorillaTagger.Instance.bodyCollider.transform.position, vrrig.transform.position) < num))
+            foreach (VRRig vrrig in VRRigCache.ActiveRigs.Where(vrrig => Vector3.Distance(GorillaTagger.Instance.bodyCollider.transform.position, vrrig.transform.position) < num))
             {
                 num    = Vector3.Distance(GorillaTagger.Instance.bodyCollider.transform.position, vrrig.transform.position);
                 outRig = vrrig;
@@ -48,17 +48,17 @@ namespace NotMonk_Client.Classes
 
         public static Color GetPlayerColor(VRRig Player)
         {
-            if (Player.bodyRenderer.cosmeticBodyType == GorillaBodyType.Skeleton)
+            if (Player.bodyRenderer.GetActiveBodyType() == GorillaBodyType.Skeleton)
                 return Color.green;
 
             return Player.setMatIndex switch
-                   {
-                           1       => Color.red,
-                           2 or 11 => new Color32(255, 128, 0, 255),
-                           3 or 7  => Color.blue,
-                           12      => Color.green,
-                           var _   => Player.playerColor,
-                   };
+            {
+                1       => Color.red,
+                2 or 11 => new Color32(255, 128, 0, 255),
+                3 or 7  => Color.blue,
+                12      => Color.green,
+                var _   => Player.playerColor,
+            };
         }
     }
 }
