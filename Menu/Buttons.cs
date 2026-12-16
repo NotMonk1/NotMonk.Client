@@ -26,6 +26,7 @@
  * GitHub: @notmonk
  * TikTok: @notmonk_the_idiot
  */
+using BepInEx;
 using GorillaNetworking;
 using NotMonk_Client.Other;
 using NotMonk_Client.Other.DiscordRPC;
@@ -51,6 +52,7 @@ public abstract class Buttons
 	private static ButtonInfo[] MainButtons =
 	{
 		new(){buttonText = "Join Our Discord!", method = () => Application.OpenURL("https://discord.gg/qAW5Py7p4f"), mode = ButtonMode.Action, toolTip = "Opens the discord invite"},
+		new(){buttonText = "Favorites", method = () => SetCategory("Favorites"), mode = ButtonMode.Action, toolTip = "Your favorite mods. Hold grip (or R on PC) while pressing a button to add or remove it."},
 		new(){buttonText = "Settings", method = () => SetCategory("Settings"), mode = ButtonMode.Action, toolTip = "Opens the main settings page for the menu."},
 		new(){buttonText = "Room Mods", method = () => SetCategory("Room Mods"), mode = ButtonMode.Action, toolTip = "Opens the room mods tab."},
 		new(){buttonText = "Movement Mods", method = () => SetCategory("Movement Mods"), mode = ButtonMode.Action, toolTip = "Opens the movement mods tab."},
@@ -91,6 +93,7 @@ public abstract class Buttons
 		new(){buttonText = "Disconnect Button", enableMethod = () => disconnectButton = true, disableMethod = () => disconnectButton = false, enabled = disconnectButton, toolTip = "Toggles the disconnect button."},
 		new(){buttonText = "Change Menu Font", method = () => SetCategory("MenuFonts"), mode = ButtonMode.Action, toolTip = "Opens the font changer page"},
 		new(){buttonText = "Disable Menu Sounds", enableMethod = () => disableMenuSound = true, disableMethod = () => disableMenuSound = false, enabled = disableMenuSound, toolTip = "Toggles the menus open/close sound."},
+		new(){buttonText = "Layout", mode = ButtonMode.Incremental, incrementMethod = ChangeMenuLayout, displayText = () => $"Layout [{MenuLayoutName}]", toolTip = "Changes the menu between Default, Compact, Large, and Skid layouts."},
 		new(){buttonText = "Incremental Buttons", enableMethod = () => incrementalButtons = true, disableMethod = () => incrementalButtons = false, enabled = incrementalButtons, toolTip = "Shows separate minus and plus controls for incremental settings."},
 		new(){buttonText = "Rounded Menu", enableMethod = () => roundedButtons = true, disableMethod = () => roundedButtons = false, enabled = roundedButtons, toolTip = "Rounds the menu, buttons, search keyboard, and other menu objects."},
 		new(){buttonText = "Drop Menu", enableMethod = () => dropMenu = true, disableMethod = () => dropMenu = false, enabled = dropMenu, toolTip = "Makes the menu open while held and drop when released."},
@@ -101,7 +104,7 @@ public abstract class Buttons
 		new(){buttonText = "Rainbow Colors", enableMethod =() => SetRainbowColors(true), disableMethod =() => SetRainbowColors(false), enabled = rainbowColors, toolTip = "Uses animated rainbow colors instead of the selected color scheme."},
 		new(){buttonText = "<color=red><b>Epileptic Colors</b></color>", enableMethod =() => new ExtGradient { epileptic = true }, disableMethod =() => new ExtGradient { epileptic = false }, toolTip = "Makes the menu color flash" },
 		new(){buttonText = "Rig Colors", enableMethod =() => new ExtGradient { copyRigColor = true }, disableMethod =() => new ExtGradient { copyRigColor = false }, toolTip = "Sets the menus colors to your color code"},
-		new(){buttonText = "Disable Gradient", enableMethod = () => gradientSpeed = 0f, disableMethod = () => gradientSpeed = 0.5f, toolTip = "Disables the menu gradient"},
+		new(){buttonText = "Disable Gradient", enableMethod = () => gradientSpeed = 0f, disableMethod = () => gradientSpeed = 0.5f, toolTip = "Disables the menu gradient", enabled = true},
 		new(){buttonText = "Outlines", enableMethod = () => outlines = true, disableMethod = () => outlines = false, enabled = outlines, toolTip = "Adds outlines around the menu and its buttons."},
 		new(){buttonText = "Button Gradients", enableMethod = () => buttonGradients = true, disableMethod = () => buttonGradients = false, enabled = buttonGradients, toolTip = "Toggles spatial gradients on buttons."},
 		new(){buttonText = "Vertical Gradients", enableMethod = () => verticalButtonGradients = true, disableMethod = () => verticalButtonGradients = false, enabled = verticalButtonGradients, toolTip = "Changes button gradients between horizontal and vertical."},
@@ -112,12 +115,12 @@ public abstract class Buttons
 	{
 		new(){buttonText = "Return To Settings", method = () => SetCategory("Settings"), mode = ButtonMode.Action, toolTip = "Returns to the main settings page for the menu."},
 		new(){buttonText = "These Save Now!", mode = ButtonMode.Label},
-		new(){buttonText = "Reset Font", method = () => currentFont = Resources.GetBuiltinResource(typeof(Font), "Arial.ttf") as Font, mode = ButtonMode.Action},
-		new(){buttonText = "Comic Sans", method = () => currentFont = Font.CreateDynamicFontFromOSFont("Comic Sans MS", 24), mode = ButtonMode.Action},
-		new(){buttonText = "Verdana", method = () => currentFont = Font.CreateDynamicFontFromOSFont("Verdana", 24), mode = ButtonMode.Action},
-		new(){buttonText = "Times New Roman", method = () => currentFont = Font.CreateDynamicFontFromOSFont("Times New Roman", 24), mode = ButtonMode.Action},
-		new(){buttonText = "Ink Free", method = () => currentFont = Font.CreateDynamicFontFromOSFont("Ink Free", 16), mode = ButtonMode.Action},
-		new(){buttonText = "GTag Font (Utopium)", method = () => currentFont = GetUtopium.Utopium, mode = ButtonMode.Action},
+		new(){buttonText = "Reset Font", method = () => SetFont(""), mode = ButtonMode.Action},
+		new(){buttonText = "Comic Sans", method = () => SetFont("Comic Sans MS"), mode = ButtonMode.Action},
+		new(){buttonText = "Verdana", method = () => SetFont("Verdana"), mode = ButtonMode.Action},
+		new(){buttonText = "Times New Roman", method = () => SetFont("Times New Roman"), mode = ButtonMode.Action},
+		new(){buttonText = "Ink Free", method = () => SetFont("Ink Free"), mode = ButtonMode.Action},
+		new(){buttonText = "GTag Font (Utopium)", method = () => SetFont("Utopium"), mode = ButtonMode.Action},
 	};
 
 	private static readonly ButtonInfo[] MovementSettingsButtons =
@@ -421,6 +424,7 @@ public abstract class Buttons
 	private static ButtonCategory[] Categories =
 	{
 		new(){name = "Main", buttons = GetMainButtons()},
+		new(){name = "Favorites", buttons = []},
 		new(){name = "Settings", buttons = SettingsButtons},
 		new(){name = "MenuFonts", buttons = FontButtons},
 		new(){name = "Menu Settings", buttons = MenuSettingsButtons},
@@ -458,6 +462,40 @@ public abstract class Buttons
 	public static ButtonInfo[] AllButtons { get; private set; } =
 		BuildButtonArray();
 
+	// Set whenever the list changes, so the Favorites tab rebuilds.
+	private static bool favoritesChanged = true;
+
+	public static bool IsFavorite(ButtonInfo button) =>
+		favoriteMods != null && favoriteMods.Contains(button.buttonText);
+
+	// Hold grip with the pressing hand in VR, or hold R on PC.
+	public static bool FavoriteHeld(bool rightHand) =>
+		UnityInput.Current.GetKey(KeyCode.R) ||
+		(rightHand ? ControllerInputPoller.instance.rightGrab : ControllerInputPoller.instance.leftGrab);
+
+	// Returns false for buttons that can't be favorited, so they act normally.
+	public static bool ToggleFavorite(ButtonInfo button)
+	{
+		if (GetIndex(button.buttonText) == null ||
+			button.mode == ButtonMode.Label ||
+			button.buttonText.StartsWith("Return") ||
+			button.buttonText == "Favorites")
+			return false;
+
+		favoriteMods ??= new List<string>();
+
+		bool added = !favoriteMods.Remove(button.buttonText);
+		if (added)
+			favoriteMods.Add(button.buttonText);
+
+		favoritesChanged = true;
+		Preferences.Save();
+
+		NotifiLib.SendNotification((added ? "Favorited " : "Unfavorited ") + button.buttonText);
+		RecreateMenu();
+		return true;
+	}
+
 	public static ButtonCategory GetCategory(string categoryName)
 	{
 		if (string.IsNullOrWhiteSpace(categoryName))
@@ -467,6 +505,17 @@ public abstract class Buttons
 			categoryName,
 			out ButtonCategory category
 		);
+
+		if (category != null && category.name == "Favorites" && favoritesChanged)
+		{
+			favoritesChanged = false;
+			category.buttons = AllButtons
+				.Where(IsFavorite)
+				.Distinct()
+				.Prepend(new ButtonInfo { buttonText = "Return to Main", method = () => SetCategory("Main"), mode = ButtonMode.Action, toolTip = "Returns to the main page of the menu." })
+				.ToArray();
+		}
+
 
 		return category;
 	}

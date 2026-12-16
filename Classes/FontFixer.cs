@@ -1,5 +1,5 @@
 /*
- * NotMonk Client - FontLoader.cs
+ * NotMonk Client - FontFixer.cs
  *
  * Copyright (C) 2026 NotMonk
  *
@@ -27,41 +27,48 @@
  * TikTok: @notmonk_the_idiot
  */
 
-using UnityEngine;
 using System.IO;
-using Puppy.Notifications;
+using System.Reflection;
+using UnityEngine;
 
 namespace NotMonk_Client.Classes
 {
     public static class FontFixer
     {
-        public static Font LoadFont(string path)
+        // AssetBundle holding VCR OSD Mono as a dynamic font named "FixFont".
+        private const string BundleResource = "NotMonk_Client.Assets.nmcfont";
+
+        private static Font cached;
+
+        public static Font LoadFont()
         {
-            if (!File.Exists(path))
+            if (cached != null)
+                return cached;
+
+            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(BundleResource))
             {
-                Debug.LogError($"Font not found at: {path}");
-                NotifiLib.SendNotification("Failed to get font. Setting font to arial");
-                return Resources.GetBuiltinResource<Font>("Arial.ttf");
+                if (stream != null)
+                {
+                    MemoryStream memory = new MemoryStream();
+                    stream.CopyTo(memory);
+
+                    AssetBundle bundle = AssetBundle.LoadFromMemory(memory.ToArray());
+                    if (bundle != null)
+                    {
+                        cached = bundle.LoadAsset<Font>("FixFont");
+                        bundle.Unload(false);
+                    }
+                }
             }
 
-            AssetBundle bundle = AssetBundle.LoadFromFile(path);
-            
-            if (bundle == null)
+            if (cached == null)
             {
-                Debug.LogError("[NotMonk] Failed to load font AssetBundle.");
-                return Resources.GetBuiltinResource<Font>("Arial.ttf");
-            }
-            
-            Font font = bundle.LoadAsset<Font>("FixFont");
-            
-            if (font == null)
-            {
-                Debug.LogError("[NotMonk] Failed to load font.");
-                bundle.Unload(false);
-                return Resources.GetBuiltinResource<Font>("Arial.ttf");
+                Debug.LogError("[NotMonk] Could not load the bundled font, using the built-in one.");
+                return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             }
 
-            return font;
+            cached.hideFlags = HideFlags.HideAndDontSave;
+            return cached;
         }
     }
 }

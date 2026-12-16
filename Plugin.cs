@@ -33,10 +33,7 @@ using NotMonk_Client.Other.DiscordRPC;
 using Puppy.Notifications;
 using NotMonk_Client.Classes;
 using NotMonk_Client.Patches;
-using System;
-using System.Collections;
 using System.ComponentModel;
-using System.Net;
 using UnityEngine;
 
 namespace NotMonk_Client;
@@ -75,7 +72,6 @@ Made by NotMonk (@notmonk.idi0t) <3
 			);
 		GetLatest.Load();
 		CustomBoards.Refresh();
-		StartCoroutine(CheckForUpdate());
 
 		Logger.LogInfo("Creating PlayerIdAfterLogin watcher.");
 
@@ -122,56 +118,5 @@ Made by NotMonk (@notmonk.idi0t) <3
 	private void OnDestroy()
 	{
 		DiscordRPCManager.Disable();
-	}
-
-	// Lazy ass upd checker
-
-	public const string CurrentVersion = Constants.Version;
-
-	private IEnumerator CheckForUpdate()
-	{
-		string latestVersion;
-
-		using (WebClient client = new WebClient())
-		{
-			try
-			{
-				latestVersion = client.DownloadString("https://pastebin.com/raw/YKTyZ5gp").Trim();
-			}
-			catch (Exception ex)
-			{
-				Logger.LogError("[NotMonk] Update check failed: " + ex.Message);
-				NotifiLib.SendNotification("Update check failed: " + ex.Message);
-				yield break;
-			}
-		}
-
-		if (!Version.TryParse(CurrentVersion, out Version current))
-		{
-			Logger.LogError("[NotMonk] Invalid current version: " + CurrentVersion);
-			yield break;
-		}
-
-		if (!Version.TryParse(latestVersion, out Version latest))
-		{
-			Logger.LogError("[NotMonk] Invalid online version: " + latestVersion);
-			yield break;
-		}
-
-		if (latest > current)
-		{
-			Logger.LogWarning($"[NotMonk] Update available! v{current} -> v{latest}");
-			NotifiLib.SendNotification($"Update available!\nv{current} -> v{latest}");
-
-			if (GetLatest.LiveType == "Major")
-			{
-				Application.OpenURL("https://pastebin.com/raw/BicZn9x1");
-				Application.Quit();
-			}
-		}
-		else
-		{
-			Logger.LogInfo("Update check finished and up to date");
-		}
 	}
 }

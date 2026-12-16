@@ -1,11 +1,10 @@
-﻿
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<!-- hello windows users.
 	 if you're looking for the old .csproj
 	 you can find it at 
 	 https://notmonk.neocities.org/legacyfiles/NotMonk.Client/NMCcsproj.txt-->
-	
+
 	<PropertyGroup>
 		<TargetFramework>netstandard2.1</TargetFramework>
 		<LangVersion>latest</LangVersion>
@@ -48,6 +47,9 @@
 
 	<ItemGroup>
 		<None Remove="Assets/cone.png" />
+		<EmbeddedResource Include="Assets/nmcfont">
+			<LogicalName>NotMonk_Client.Assets.nmcfont</LogicalName>
+		</EmbeddedResource>
 		<EmbeddedResource Include="Assets/watermark.png" />
 		<EmbeddedResource Include="Assets/Sounds/menu_close.wav" />
 		<EmbeddedResource Include="Assets/Sounds/menu_open.wav" />

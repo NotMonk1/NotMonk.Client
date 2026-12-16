@@ -1,36 +1,38 @@
 ﻿using System;
+using NotMonk_Client.Menu;
 
 namespace NotMonk_Client.Classes
 {
-	public enum ButtonMode
-	{
-		Toggle,
-		Action,
-		Incremental,
-		Label,
-	}
+    public enum ButtonMode
+    {
+        Toggle,
+        Action,
+        Incremental,
+        Label,
+    }
 
-	public class ButtonInfo
-	{
-		public string buttonText = "-";
+    public class ButtonInfo
+    {
+        public string buttonText = "-";
 
-		public ExtGradient disabledColor = null;
-		public Action disableMethod = null;
-		public Func<string> displayText = null;
-		public bool enabled = false;
-		public ExtGradient enabledColor = null;
-		public Action enableMethod = null;
+        public ExtGradient disabledColor = null;
+        public Action disableMethod = null;
+        public Func<string> displayText = null;
+        public bool enabled = false;
+        public ExtGradient enabledColor = null;
+        public Action enableMethod = null;
 
-		public Action<bool> incrementMethod = null;
-		public Action method = null;
-		public ButtonMode mode = ButtonMode.Toggle;
-		public string overlapText = null;
-		public string toolTip = "This button doesn't have a tooltip/tutorial.";
+        public Action<bool> incrementMethod = null;
+        public Action method = null;
+        public ButtonMode mode = ButtonMode.Toggle;
+        public string overlapText = null;
+        public string toolTip = "This button doesn't have a tooltip/tutorial.";
 
-		public bool? useGradient = null;
-		public bool? useRounded = null;
+        public bool? useGradient = null;
+        public bool? useRounded = null;
 
-		public string GetDisplayText() =>
-				displayText?.Invoke() ?? overlapText ?? buttonText;
-	}
+        public string GetDisplayText() =>
+            (Buttons.IsFavorite(this) ? "✦ " : "") +
+            (displayText?.Invoke() ?? overlapText ?? buttonText);
+    }
 }

@@ -74,6 +74,24 @@ public class Main : MonoBehaviour
 			0.3f,
 			0.3825f);
 
+	private static bool CompactLayout => menuLayoutIndex == 1;
+	private static bool LargeLayout => menuLayoutIndex == 2;
+	private static bool SkidLayout => menuLayoutIndex == 3;
+	private static float FirstRowZ => CompactLayout ? 0.34f : 0.28f;
+	private static Vector3 ActiveMenuSize => CompactLayout
+		? new Vector3(menuSize.x, 0.96f, 1.10f)
+		: LargeLayout
+			? new Vector3(menuSize.x, 1.34f, 1.02f)
+			: SkidLayout
+				? new Vector3(menuSize.x, 1f, 1f)
+			: menuSize;
+	private static Vector3 ActiveButtonSize => CompactLayout
+		? new Vector3(buttonSize.x, 0.90f, 0.08f)
+		: LargeLayout
+			? new Vector3(buttonSize.x, 1.20f, 0.08f)
+			: buttonSize;
+	private static float ActiveButtonSpacing => CompactLayout ? 0.105f : SkidLayout ? 0.11f : buttonSpacing;
+
 	private static GameObject searchRoot;
 
 	private static GameObject leftReference;
@@ -372,20 +390,20 @@ public class Main : MonoBehaviour
 		{
 			RoundedButtonMesh.Apply(
 					menuBackground,
-					menuSize,
+					ActiveMenuSize,
 					menuCornerRadius,
 					buttonCornerSegments);
 		}
 		else
 		{
 			menuBackground.transform.localScale =
-					menuSize;
+					ActiveMenuSize;
 		}
 
 		CreateOutline(
 				menu.transform,
 				menuBackground.transform.localPosition,
-				menuSize,
+				ActiveMenuSize,
 				menuCornerRadius,
 				roundedButtons);
 
@@ -459,14 +477,14 @@ public class Main : MonoBehaviour
 
 		titleTransform.sizeDelta =
 				new Vector2(
-						0.28f,
+						CompactLayout ? 0.28f : LargeLayout ? 0.40f : 0.28f,
 						0.05f);
 
 		titleTransform.position =
 				new Vector3(
 						0.06f,
 						0f,
-						0.165f);
+						ActiveMenuSize.z * MenuScale.z / 2f - 0.026f);
 
 		titleTransform.rotation =
 				Quaternion.Euler(
@@ -533,7 +551,7 @@ public class Main : MonoBehaviour
 					new Vector3(
 							0.06f,
 							0f,
-							0.135f);
+							ActiveMenuSize.z * MenuScale.z / 2f - 0.056f);
 
 			fpsTransform.rotation =
 					Quaternion.Euler(
@@ -577,10 +595,10 @@ public class Main : MonoBehaviour
 					new Vector3(
 							0.56f,
 							0f,
-							0.6f);
+							CompactLayout ? -0.305f : 0.6f);
 
 			Vector3 disconnectSize =
-					buttonSize;
+					(CompactLayout ? new Vector3(ActiveButtonSize.x, ActiveButtonSize.y, ActiveButtonSize.z) : LargeLayout ? new Vector3(ActiveButtonSize.x, ActiveButtonSize.y, ActiveButtonSize.z) : buttonSize);
 
 			if (roundedButtons)
 			{
@@ -657,11 +675,11 @@ public class Main : MonoBehaviour
 					new Vector3(
 							0.064f,
 							0f,
-							0.23f);
+							(CompactLayout ? -0.305f : 0.6f) * MenuScale.z);
 
 			disconnectTransform.sizeDelta =
 					new Vector2(
-							0.2f,
+							CompactLayout ? 0.16f : LargeLayout ? 0.30f : 0.2f,
 							0.03f);
 
 			disconnectTransform.rotation =
@@ -759,7 +777,7 @@ public class Main : MonoBehaviour
 
 		float backSurface =
 				menuBackground.transform.localPosition.x -
-				menuSize.x / 2f -
+				ActiveMenuSize.x / 2f -
 				0.002f;
 
 		watermark.transform.localPosition =
@@ -809,6 +827,9 @@ public class Main : MonoBehaviour
 
 	private static int GetContentButtonsPerPage()
 	{
+		if (CompactLayout) return 6;
+		if (LargeLayout) return 7;
+		if (SkidLayout) return 7;
 		if (!pageButtonsAtTop)
 			return Mathf.Max(1, buttonsPerPage);
 
@@ -850,41 +871,106 @@ public class Main : MonoBehaviour
 	private static void CreateMenuButtons()
 	{
 		ButtonInfo[] visibleButtons = GetVisibleButtons();
-
 		int pageSize = GetContentButtonsPerPage();
 		int rowOffset = 0;
+		float spacing = ActiveButtonSpacing;
 
-		if (pageButtonsAtTop)
+		if (pageButtonsAtTop && !CompactLayout && !LargeLayout && !SkidLayout)
 		{
 			CreateButton(0f, previousPageButton);
-			CreateButton(buttonSpacing, nextPageButton);
-
+			CreateButton(spacing, nextPageButton);
 			rowOffset = 2;
 		}
-		else
+		else if (!CompactLayout && !LargeLayout)
 			CreateSidePageButtons();
 
 		int lastPage = GetLastPage();
-
-		if (pageNumber > lastPage)
-			pageNumber = lastPage;
-
+		if (pageNumber > lastPage) pageNumber = lastPage;
 		int startIndex = pageNumber * pageSize;
-
-		int visibleCount = Math.Min(
-				pageSize,
-				Math.Max(0, visibleButtons.Length - startIndex));
+		int visibleCount = Math.Min(pageSize, Math.Max(0, visibleButtons.Length - startIndex));
 
 		for (int i = 0; i < visibleCount; i++)
+			CreateButton((i + rowOffset) * spacing, visibleButtons[startIndex + i]);
+
+		if (CompactLayout)
 		{
-			CreateButton(
-					(i + rowOffset) * buttonSpacing,
-					visibleButtons[startIndex + i]);
+			CreateFooterButton(previousPageButton, "<", 0.275f, -0.435f, 0.35f, 0.11f);
+			CreateFooterButton(searchButton, null, 0f, -0.435f, 0.16f, 0.11f);
+			CreateFooterButton(nextPageButton, ">", -0.275f, -0.435f, 0.35f, 0.11f);
+		}
+		else if (LargeLayout)
+			{
+			CreateFooterButton(previousPageButton, "<", 0.42f, -0.43f, 0.24f);
+			CreateFooterButton(searchButton, "Search", 0f, -0.43f, 0.50f);
+			CreateFooterButton(nextPageButton, ">", -0.42f, -0.43f, 0.24f);
+		}
+		else if (SkidLayout)
+			CreateFooterButton(searchButton, null, -0.35f, -0.61f, 0.20f, 0.15f);
+		else
+			CreateButton(buttonsPerPage * spacing + 0.04f, searchButton);
+	}
+
+	private static void CreateFooterButton(ButtonInfo info, string label, float y, float z, float width, float height = 0.075f)
+	{
+		Vector3 size = new(ActiveButtonSize.x, width, height);
+		Vector3 position = new(0.56f, y, z);
+		CreateButtonObject(info, size, position, true, false, false);
+		if (label == null)
+			CreateSearchIcon(y * MenuScale.y, z * MenuScale.z);
+		else
+			CreateButtonTextAt(label, y * MenuScale.y, z * MenuScale.z, width * MenuScale.y * 0.85f);
+	}
+
+	private static Texture2D searchIcon;
+
+	private static void CreateSearchIcon(float y, float z)
+	{
+		if (searchIcon == null)
+		{
+			const int size = 64;
+			searchIcon = new Texture2D(size, size, TextureFormat.RGBA32, false);
+			Vector2 lens = new(26f, 38f);
+			Vector2 start = new(36f, 28f);
+			Vector2 line = new Vector2(54f, 10f) - start;
+
+			for (int px = 0; px < size; px++)
+			for (int py = 0; py < size; py++)
+			{
+				Vector2 point = new(px, py);
+				float along = Mathf.Clamp01(Vector2.Dot(point - start, line) / line.sqrMagnitude);
+				bool ring = Mathf.Abs(Vector2.Distance(point, lens) - 15f) <= 3.5f;
+				bool handle = Vector2.Distance(point, start + line * along) <= 4f;
+				searchIcon.SetPixel(px, py, ring || handle ? Color.white : Color.clear);
+			}
+
+			searchIcon.Apply();
 		}
 
-		CreateButton(
-				buttonsPerPage * buttonSpacing + 0.04f,
-				searchButton);
+		RawImage image = new GameObject { transform = { parent = canvasObject.transform } }.AddComponent<RawImage>();
+		image.texture = searchIcon;
+		image.color = textColors[0];
+		RectTransform rect = image.GetComponent<RectTransform>();
+		rect.localPosition = new Vector3(0.064f, y, z);
+		rect.sizeDelta = new Vector2(0.032f, 0.032f);
+		rect.rotation = Quaternion.Euler(180f, 90f, 90f);
+		RegisterMenuButtonSlidePart(rect);
+	}
+
+	private static void CreateButtonTextAt(string value, float y, float z, float width)
+	{
+		Text text = new GameObject { transform = { parent = canvasObject.transform } }.AddComponent<Text>();
+		text.font = currentFont;
+		text.text = value;
+		text.fontSize = 1;
+		text.color = textColors[0];
+		text.alignment = TextAnchor.MiddleCenter;
+		text.resizeTextForBestFit = true;
+		text.resizeTextMinSize = 0;
+		RectTransform rect = text.GetComponent<RectTransform>();
+		rect.localPosition = new Vector3(0.064f, y, z);
+		rect.sizeDelta = new Vector2(width, 0.03f);
+		rect.rotation = Quaternion.Euler(180f, 90f, 90f);
+		RegisterMenuButtonSlidePart(rect);
 	}
 
 	private static void CreateSidePageButtons()
@@ -913,7 +999,7 @@ public class Main : MonoBehaviour
 		CreateButtonObject(
 				button,
 				new Vector3(
-						buttonSize.x,
+						ActiveButtonSize.x,
 						0.2f,
 						0.9f),
 				new Vector3(
@@ -1253,23 +1339,23 @@ public class Main : MonoBehaviour
 				MenuButtonSlideStagger;
 
 		float zPosition =
-				0.28f -
+				FirstRowZ -
 				offset;
 
 		if (method.mode == ButtonMode.Incremental &&
 			incrementalButtons)
 		{
-			const float CenterWidth = 0.52f;
-			const float IncrementWidth = 0.17f;
-			const float IncrementOffset = 0.365f;
+			float CenterWidth = ActiveButtonSize.y * 0.58f;
+			float IncrementWidth = ActiveButtonSize.y * 0.19f;
+			float IncrementOffset = ActiveButtonSize.y * 0.405f;
 			const float TextScale = 0.3f;
 
 			CreateButtonObject(
 					method,
 					new Vector3(
-							buttonSize.x,
+							ActiveButtonSize.x,
 							IncrementWidth,
-							buttonSize.z),
+							ActiveButtonSize.z),
 					new Vector3(
 							0.56f,
 							IncrementOffset,
@@ -1281,9 +1367,9 @@ public class Main : MonoBehaviour
 			CreateButtonObject(
 					method,
 					new Vector3(
-							buttonSize.x,
+							ActiveButtonSize.x,
 							CenterWidth,
-							buttonSize.z),
+							ActiveButtonSize.z),
 					new Vector3(
 							0.56f,
 							0f,
@@ -1295,9 +1381,9 @@ public class Main : MonoBehaviour
 			CreateButtonObject(
 					method,
 					new Vector3(
-							buttonSize.x,
+							ActiveButtonSize.x,
 							IncrementWidth,
-							buttonSize.z),
+							ActiveButtonSize.z),
 					new Vector3(
 							0.56f,
 							-IncrementOffset,
@@ -1335,7 +1421,7 @@ public class Main : MonoBehaviour
 		{
 			CreateButtonObject(
 					method,
-					buttonSize,
+					ActiveButtonSize,
 					new Vector3(
 							0.56f,
 							0f,
@@ -1349,7 +1435,7 @@ public class Main : MonoBehaviour
 				method.GetDisplayText(),
 				0f,
 				offset,
-				0.2f,
+				CompactLayout ? 0.16f : LargeLayout ? 0.30f : 0.2f,
 				method.enabled
 						? textColors[1]
 						: textColors[0]);
@@ -1449,8 +1535,7 @@ public class Main : MonoBehaviour
 				new Vector3(
 						0.064f,
 						localY,
-						0.111f -
-						offset / 2.6f);
+						(FirstRowZ - offset) * MenuScale.z);
 
 		component.sizeDelta =
 				new Vector2(

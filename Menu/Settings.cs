@@ -28,6 +28,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using NotMonk_Client.Classes;
 using UnityEngine;
 using System.IO;
@@ -591,7 +592,119 @@ public class Settings
 
                     outline = new Color32(6, 4, 16, 255),
             },
+            new()
+            {
+                    name = "Paper",
+                    backgroundPrimary       = new Color32(244, 241, 232, 255),
+                    backgroundSecondary     = new Color32(228, 222, 204, 255),
+                    disabledButtonPrimary   = new Color32(255, 255, 255, 255),
+                    disabledButtonSecondary = new Color32(237, 232, 218, 255),
+                    enabledButtonPrimary    = new Color32(43, 43, 43, 255),
+                    enabledButtonSecondary  = new Color32(74, 74, 74, 255),
+                    disabledText            = new Color32(26, 26, 26, 255),
+                    enabledText             = new Color32(255, 255, 255, 255),
+                    outline                 = new Color32(43, 43, 43, 255),
+            },
+
+            new()
+            {
+                    name = "Terminal",
+                    backgroundPrimary       = new Color32(0, 0, 0, 255),
+                    backgroundSecondary     = new Color32(0, 26, 0, 255),
+                    disabledButtonPrimary   = new Color32(5, 15, 5, 255),
+                    disabledButtonSecondary = new Color32(10, 31, 10, 255),
+                    enabledButtonPrimary    = new Color32(0, 255, 65, 255),
+                    enabledButtonSecondary  = new Color32(0, 184, 46, 255),
+                    disabledText            = new Color32(0, 255, 65, 255),
+                    enabledText             = new Color32(0, 0, 0, 255),
+                    outline                 = new Color32(0, 255, 65, 255),
+            },
+
+            new()
+            {
+                    name = "Synthwave",
+                    backgroundPrimary       = new Color32(45, 11, 89, 255),
+                    backgroundSecondary     = new Color32(255, 46, 136, 255),
+                    disabledButtonPrimary   = new Color32(26, 6, 53, 255),
+                    disabledButtonSecondary = new Color32(61, 15, 107, 255),
+                    enabledButtonPrimary    = new Color32(255, 110, 199, 255),
+                    enabledButtonSecondary  = new Color32(0, 229, 255, 255),
+                    disabledText            = new Color32(255, 255, 255, 255),
+                    enabledText             = new Color32(26, 6, 53, 255),
+                    outline                 = new Color32(0, 229, 255, 255),
+            },
+
+            new()
+            {
+                    name = "Gameboy",
+                    backgroundPrimary       = new Color32(155, 188, 15, 255),
+                    backgroundSecondary     = new Color32(139, 172, 15, 255),
+                    disabledButtonPrimary   = new Color32(139, 172, 15, 255),
+                    disabledButtonSecondary = new Color32(122, 154, 15, 255),
+                    enabledButtonPrimary    = new Color32(15, 56, 15, 255),
+                    enabledButtonSecondary  = new Color32(48, 98, 48, 255),
+                    disabledText            = new Color32(15, 56, 15, 255),
+                    enabledText             = new Color32(155, 188, 15, 255),
+                    outline                 = new Color32(15, 56, 15, 255),
+            },
+
+            new()
+            {
+                    name = "Bubblegum",
+                    backgroundPrimary       = new Color32(255, 179, 217, 255),
+                    backgroundSecondary     = new Color32(179, 229, 255, 255),
+                    disabledButtonPrimary   = new Color32(255, 240, 248, 255),
+                    disabledButtonSecondary = new Color32(255, 214, 236, 255),
+                    enabledButtonPrimary    = new Color32(255, 79, 163, 255),
+                    enabledButtonSecondary  = new Color32(110, 198, 255, 255),
+                    disabledText            = new Color32(90, 26, 69, 255),
+                    enabledText             = new Color32(255, 255, 255, 255),
+                    outline                 = new Color32(255, 255, 255, 255),
+            },
+
+            new()
+            {
+                    name = "Hazard",
+                    backgroundPrimary       = new Color32(255, 208, 0, 255),
+                    backgroundSecondary     = new Color32(255, 176, 0, 255),
+                    disabledButtonPrimary   = new Color32(255, 230, 110, 255),
+                    disabledButtonSecondary = new Color32(255, 220, 70, 255),
+                    enabledButtonPrimary    = new Color32(28, 28, 28, 255),
+                    enabledButtonSecondary  = new Color32(46, 46, 46, 255),
+                    disabledText            = new Color32(17, 17, 17, 255),
+                    enabledText             = new Color32(255, 208, 0, 255),
+                    outline                 = new Color32(17, 17, 17, 255),
+            },
+
+            new()
+            {
+                    name = "Blueprint",
+                    backgroundPrimary       = new Color32(31, 78, 158, 255),
+                    backgroundSecondary     = new Color32(23, 64, 127, 255),
+                    disabledButtonPrimary   = new Color32(43, 99, 189, 255),
+                    disabledButtonSecondary = new Color32(36, 86, 168, 255),
+                    enabledButtonPrimary    = new Color32(255, 255, 255, 255),
+                    enabledButtonSecondary  = new Color32(220, 233, 255, 255),
+                    disabledText            = new Color32(255, 255, 255, 255),
+                    enabledText             = new Color32(31, 78, 158, 255),
+                    outline                 = new Color32(255, 255, 255, 255),
+            },
+
+            new()
+            {
+                    name = "Lava",
+                    backgroundPrimary       = new Color32(18, 3, 0, 255),
+                    backgroundSecondary     = new Color32(138, 21, 0, 255),
+                    disabledButtonPrimary   = new Color32(38, 8, 0, 255),
+                    disabledButtonSecondary = new Color32(74, 16, 0, 255),
+                    enabledButtonPrimary    = new Color32(255, 90, 0, 255),
+                    enabledButtonSecondary  = new Color32(255, 196, 0, 255),
+                    disabledText            = new Color32(255, 217, 176, 255),
+                    enabledText             = new Color32(26, 5, 0, 255),
+                    outline                 = new Color32(255, 90, 0, 255),
+            },
 	};
+
 
     [SavedSetting(OnLoaded = nameof(ApplyTheme))]
     public static int themeIndex;
@@ -600,15 +713,39 @@ public class Settings
     public static bool rainbowColors = false;
     [SavedSetting] public static bool outlines;
 
-    [SavedSetting] public static float menuCornerRadius = 0.06f;
+    [SavedSetting] public static float menuCornerRadius = 0.02f;
     [SavedSetting] public static float outlineThickness = 0.018f;
 
-    [SavedSetting]
-    public static Font currentFont = FontFixer.LoadFont(Path.Combine(Paths.PluginPath, "NotMonk Client/Fonts/font.bundle"));
-	//public static Font currentFont = Font.CreateDynamicFontFromOSFont("Arial", 24);
+    public static Font currentFont = FontFixer.LoadFont();
+
+    // Only the name is saved: a Unity Font object can't be restored from JSON.
+    [SavedSetting(OnLoaded = nameof(ApplyFont))] public static string fontName = "";
+
+    public static void SetFont(string name)
+    {
+        fontName = name;
+        ApplyFont();
+    }
+
+    public static void ApplyFont()
+    {
+        Font font = null;
+
+        if (fontName == "Utopium")
+        {
+            if (GetUtopium.Utopium == null) GetUtopium.Load();
+            font = GetUtopium.Utopium;
+        }
+        else if (!string.IsNullOrEmpty(fontName))
+            font = Font.CreateDynamicFontFromOSFont(fontName, 24);
+
+        currentFont = font != null ? font : FontFixer.LoadFont();
+    }
 
 	[SavedSetting] public static bool fpsCounter       = true;
     [SavedSetting] public static bool disconnectButton = true;
+    [SavedSetting] public static List<string> favoriteMods = new List<string>();
+    [SavedSetting] public static int menuLayoutIndex = 0;
     [SavedSetting] public static bool rightHanded;
     [SavedSetting] public static bool disableNotifications;
 	[SavedSetting] public static bool disableMenuSound;
@@ -635,7 +772,7 @@ public class Settings
     [SavedSetting] public static Vector3 buttonSize = new(0.09f, 0.9f, 0.08f);
 
     [SavedSetting] public static float buttonSpacing      = 0.1f;
-    [SavedSetting] public static float buttonCornerRadius = 0.018f;
+    [SavedSetting] public static float buttonCornerRadius = 0.01f;
 
     [SavedSetting] public static int buttonCornerSegments = 5;
 
@@ -650,6 +787,21 @@ public class Settings
             gradientAnimationMode.ToString();
 
     public static string ThemeName => themes[themeIndex].name;
+
+    public static string MenuLayoutName => menuLayoutIndex switch
+    {
+        1 => "Compact",
+        2 => "Large",
+        3 => "Larp",
+        _ => "Default"
+    };
+
+    public static void ChangeMenuLayout(bool increment)
+    {
+        menuLayoutIndex += increment ? 1 : -1;
+        if (menuLayoutIndex > 3) menuLayoutIndex = 0;
+        if (menuLayoutIndex < 0) menuLayoutIndex = 3;
+    }
 
     public static void ChangeGradientAnimation(bool increment)
     {

@@ -27,6 +27,7 @@
  * TikTok: @notmonk_the_idiot
  */
 // This is like 30% vibe codded ima be honest
+using BepInEx;
 using GorillaNetworking;
 using NotMonk_Client.Classes;
 using NotMonk_Client.Mods;
@@ -632,7 +633,8 @@ public sealed class GUI : MonoBehaviour
 			{
 				UIButton row = CreateButton(contentRoot, shown, 13, isToggle && item.enabled ? PaletteRole.ActiveButton : PaletteRole.Button, () =>
 				{
-					if (item.mode != ButtonMode.Incremental) { Main.Toggle(item); BuildContent(); }
+					if (UnityInput.Current.GetKey(KeyCode.R) && Buttons.ToggleFavorite(item)) BuildContent();
+					else if (item.mode != ButtonMode.Incremental) { Main.Toggle(item); BuildContent(); }
 				});
 				rect = row.GetComponent<RectTransform>();
 				text = row.GetComponentInChildren<Text>();
@@ -778,7 +780,7 @@ public sealed class GUI : MonoBehaviour
 		go.transform.SetParent(parent, false);
 		Text text = go.GetComponent<Text>();
 		text.text = value;
-		text.font = Settings.currentFont != null ? Settings.currentFont : Resources.GetBuiltinResource<Font>("Arial.ttf");
+		text.font = Settings.currentFont != null ? Settings.currentFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 		text.fontSize = size;
 		text.fontStyle = style;
 		text.color = Color.white;

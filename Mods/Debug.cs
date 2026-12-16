@@ -27,6 +27,7 @@
  * TikTok: @notmonk_the_idiot
  */
 
+using BepInEx.Logging;
 using Photon.Pun;
 using UnityEngine;
 using static NotMonk_Client.Menu.Main;
@@ -35,6 +36,12 @@ namespace NotMonk_Client.Mods
 {
 	public class DebugMods
 	{
+		internal static ManualLogSource Logger;
+		public static void CopyCoords()
+		{
+			Logger.Log($"Player Coords: X = {GorillaLocomotion.GTPlayer.Instance.transform.position.x.ToString()} , Y = {GorillaLocomotion.GTPlayer.Instance.transform.position.y.ToString()}, Z = {GorillaLocomotion.GTPlayer.Instance.transform.position.z.ToString()}");
+		}
+		
 		public static void GetSelfID()
 		{
 			Debug.Log(Constants.Name + ".Debug: Player ID Got: " + PhotonNetwork.LocalPlayer.UserId);

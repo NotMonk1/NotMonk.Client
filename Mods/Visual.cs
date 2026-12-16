@@ -378,7 +378,7 @@ namespace NotMonk_Client.Mods
 					Font font =
 						Resources.GetBuiltinResource(
 							typeof(Font),
-							"Arial.ttf") as Font;
+							"LegacyRuntime.ttf") as Font;
 
 					if (font != null)
 						tag.font = font;

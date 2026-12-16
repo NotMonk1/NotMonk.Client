@@ -1,4 +1,5 @@
 using UnityEngine;
+using NotMonk_Client.Menu;
 using static NotMonk_Client.Menu.Main;
 
 namespace NotMonk_Client.Classes
@@ -19,32 +20,35 @@ namespace NotMonk_Client.Classes
                 return;
 
             if (!TryGetReferenceHand(
-                        collider,
-                        out bool pressingRightHand))
+                    collider,
+                    out bool pressingRightHand))
                 return;
 
             buttonCooldown =
-                    Time.time +
-                    0.2f;
+                Time.time +
+                0.2f;
 
             GorillaTagger.Instance.StartVibration(
-                    pressingRightHand,
-                    GorillaTagger.Instance.tagHapticStrength / 2f,
-                    GorillaTagger.Instance.tagHapticDuration / 2f);
+                pressingRightHand,
+                GorillaTagger.Instance.tagHapticStrength / 2f,
+                GorillaTagger.Instance.tagHapticDuration / 2f);
 
             VRRig.LocalRig.PlayHandTapLocal(
-                    8,
-                    pressingRightHand,
-                    0.4f);
+                8,
+                pressingRightHand,
+                0.4f);
+
+            if (Buttons.FavoriteHeld(pressingRightHand) && Buttons.ToggleFavorite(relatedButton))
+                return;
 
             bool? incrementDirection =
-                    incremental
-                            ? positive
-                            : (bool?)null;
+                incremental
+                    ? positive
+                    : (bool?)null;
 
             Toggle(
-                    relatedButton,
-                    incrementDirection);
+                relatedButton,
+                incrementDirection);
         }
     }
 }
