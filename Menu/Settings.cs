@@ -703,6 +703,20 @@ public class Settings
                     enabledText             = new Color32(26, 5, 0, 255),
                     outline                 = new Color32(255, 90, 0, 255),
             },
+            new()
+            {
+                    name = "Hatsune Miku",
+                    backgroundPrimary       = new Color32(55, 59, 62, 255),
+                    backgroundSecondary     = new Color32(31, 95, 91, 255),
+                    disabledButtonPrimary   = new Color32(74, 80, 84, 255),
+                    disabledButtonSecondary = new Color32(58, 63, 66, 255),
+                    enabledButtonPrimary    = new Color32(57, 197, 187, 255),
+                    enabledButtonSecondary  = new Color32(134, 206, 203, 255),
+                    disabledText            = new Color32(255, 255, 255, 255),
+                    enabledText             = new Color32(16, 39, 42, 255),
+                    outline                 = new Color32(225, 40, 133, 255),
+            },
+
 	};
 
 
@@ -713,12 +727,11 @@ public class Settings
     public static bool rainbowColors = false;
     [SavedSetting] public static bool outlines;
 
-    [SavedSetting] public static float menuCornerRadius = 0.02f;
-    [SavedSetting] public static float outlineThickness = 0.018f;
+    public static float menuCornerRadius = 0.02f;
+    public static float outlineThickness = 0.018f;
 
     public static Font currentFont = FontFixer.LoadFont();
 
-    // Only the name is saved: a Unity Font object can't be restored from JSON.
     [SavedSetting(OnLoaded = nameof(ApplyFont))] public static string fontName = "";
 
     public static void SetFont(string name)
@@ -732,23 +745,21 @@ public class Settings
         Font font = null;
 
         if (fontName == "Utopium")
-        {
-            if (GetUtopium.Utopium == null) GetUtopium.Load();
-            font = GetUtopium.Utopium;
-        }
+                font = FontFixer.LoadUtopium();
+        
         else if (!string.IsNullOrEmpty(fontName))
             font = Font.CreateDynamicFontFromOSFont(fontName, 24);
 
         currentFont = font != null ? font : FontFixer.LoadFont();
     }
 
-	[SavedSetting] public static bool fpsCounter       = true;
+    [SavedSetting] public static bool fpsCounter       = true;
     [SavedSetting] public static bool disconnectButton = true;
     [SavedSetting] public static List<string> favoriteMods = new List<string>();
     [SavedSetting] public static int menuLayoutIndex = 0;
     [SavedSetting] public static bool rightHanded;
     [SavedSetting] public static bool disableNotifications;
-	[SavedSetting] public static bool disableMenuSound;
+    [SavedSetting] public static bool disableMenuSound;
 
     [SavedSetting] public static bool RPChideRoomCode = false;
     [SavedSetting] public static bool noSplashText = false;

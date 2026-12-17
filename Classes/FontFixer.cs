@@ -28,6 +28,7 @@
  */
 
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
@@ -35,40 +36,58 @@ namespace NotMonk_Client.Classes
 {
     public static class FontFixer
     {
-        // AssetBundle holding VCR OSD Mono as a dynamic font named "FixFont".
-        private const string BundleResource = "NotMonk_Client.Assets.nmcfont";
+        private const string VcrResource = "NotMonk_Client.Assets.Fonts.VCR";
+        private const string UtopiumResource = "NotMonk_Client.Assets.Fonts.Utopium";
 
-        private static Font cached;
+        private static Font vcr;
+        private static Font utopium;
 
         public static Font LoadFont()
         {
-            if (cached != null)
-                return cached;
+            if (vcr == null)
+                vcr = LoadFromBundle(VcrResource);
 
-            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(BundleResource))
+            return vcr != null ? vcr : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        }
+
+        public static Font LoadUtopium()
+        {
+            if (utopium == null)
+                utopium = LoadFromBundle(UtopiumResource);
+
+            return utopium != null ? utopium : LoadFont();
+        }
+
+        private static Font LoadFromBundle(string resource)
+        {
+            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
             {
-                if (stream != null)
+                if (stream == null)
                 {
-                    MemoryStream memory = new MemoryStream();
-                    stream.CopyTo(memory);
-
-                    AssetBundle bundle = AssetBundle.LoadFromMemory(memory.ToArray());
-                    if (bundle != null)
-                    {
-                        cached = bundle.LoadAsset<Font>("FixFont");
-                        bundle.Unload(false);
-                    }
+                    Debug.LogError("[NotMonk] Font resource not found: " + resource);
+                    return null;
                 }
-            }
 
-            if (cached == null)
-            {
-                Debug.LogError("[NotMonk] Could not load the bundled font, using the built-in one.");
-                return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            }
+                MemoryStream memory = new MemoryStream();
+                stream.CopyTo(memory);
 
-            cached.hideFlags = HideFlags.HideAndDontSave;
-            return cached;
+                AssetBundle bundle = AssetBundle.LoadFromMemory(memory.ToArray());
+                if (bundle == null)
+                {
+                    Debug.LogError("[NotMonk] Could not load font bundle: " + resource);
+                    return null;
+                }
+
+                Font font = bundle.LoadAllAssets<Font>().FirstOrDefault();
+                bundle.Unload(false);
+
+                if (font != null)
+                    font.hideFlags = HideFlags.HideAndDontSave;
+                else
+                    Debug.LogError("[NotMonk] No font inside bundle: " + resource);
+
+                return font;
+            }
         }
     }
 }

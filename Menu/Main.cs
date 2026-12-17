@@ -179,6 +179,16 @@ public class Main : MonoBehaviour
 		mode = ButtonMode.Action,
 		toolTip = "Searches for buttons in the menu.",
 	};
+	
+	private static readonly ButtonInfo homeButton = new()
+	{
+		buttonText = "Home",
+		method = () => SetCategory("Main"),
+		mode = ButtonMode.Action,
+		toolTip = "Returns to the Main category.",
+	};
+
+	
 	public static bool IsSearching { get; private set; }
 
 	public static ButtonCategory CurrentCategory =>
@@ -870,44 +880,69 @@ public class Main : MonoBehaviour
 
 	private static void CreateMenuButtons()
 	{
-		ButtonInfo[] visibleButtons = GetVisibleButtons();
-		int pageSize = GetContentButtonsPerPage();
-		int rowOffset = 0;
-		float spacing = ActiveButtonSpacing;
+	    ButtonInfo[] visibleButtons = GetVisibleButtons();
+	    int pageSize = GetContentButtonsPerPage();
+	    int rowOffset = 0;
+	    float spacing = ActiveButtonSpacing;
 
-		if (pageButtonsAtTop && !CompactLayout && !LargeLayout && !SkidLayout)
-		{
-			CreateButton(0f, previousPageButton);
-			CreateButton(spacing, nextPageButton);
-			rowOffset = 2;
-		}
-		else if (!CompactLayout && !LargeLayout)
-			CreateSidePageButtons();
+	    if (pageButtonsAtTop && !CompactLayout && !LargeLayout && !SkidLayout)
+	    {
+	        CreateButton(0f, previousPageButton);
+	        CreateButton(spacing, nextPageButton);
+	        rowOffset = 2;
+	    }
+	    else if (!CompactLayout && !LargeLayout)
+	    {
+	        CreateSidePageButtons();
+	    }
 
-		int lastPage = GetLastPage();
-		if (pageNumber > lastPage) pageNumber = lastPage;
-		int startIndex = pageNumber * pageSize;
-		int visibleCount = Math.Min(pageSize, Math.Max(0, visibleButtons.Length - startIndex));
+	    int lastPage = GetLastPage();
 
-		for (int i = 0; i < visibleCount; i++)
-			CreateButton((i + rowOffset) * spacing, visibleButtons[startIndex + i]);
+	    if (pageNumber > lastPage)
+	        pageNumber = lastPage;
 
-		if (CompactLayout)
-		{
-			CreateFooterButton(previousPageButton, "<", 0.275f, -0.435f, 0.35f, 0.11f);
-			CreateFooterButton(searchButton, null, 0f, -0.435f, 0.16f, 0.11f);
-			CreateFooterButton(nextPageButton, ">", -0.275f, -0.435f, 0.35f, 0.11f);
-		}
-		else if (LargeLayout)
-			{
-			CreateFooterButton(previousPageButton, "<", 0.42f, -0.43f, 0.24f);
-			CreateFooterButton(searchButton, "Search", 0f, -0.43f, 0.50f);
-			CreateFooterButton(nextPageButton, ">", -0.42f, -0.43f, 0.24f);
-		}
-		else if (SkidLayout)
-			CreateFooterButton(searchButton, null, -0.35f, -0.61f, 0.20f, 0.15f);
-		else
-			CreateButton(buttonsPerPage * spacing + 0.04f, searchButton);
+	    int startIndex = pageNumber * pageSize;
+	    int visibleCount = Math.Min(
+	        pageSize,
+	        Math.Max(0, visibleButtons.Length - startIndex)
+	    );
+
+	    for (int i = 0; i < visibleCount; i++)
+	        CreateButton((i + rowOffset) * spacing, visibleButtons[startIndex + i]);
+
+	    if (CompactLayout)
+	    {
+	        CreateFooterButton(previousPageButton, "<", 0.275f, -0.435f, 0.35f, 0.11f);
+
+	        CreateFooterButton(homeButton, "HOME", 0.09f, -0.435f, 0.16f, 0.11f);
+	        CreateFooterButton(searchButton, null, -0.09f, -0.435f, 0.16f, 0.11f);
+
+	        CreateFooterButton(nextPageButton, ">", -0.275f, -0.435f, 0.35f, 0.11f);
+	    }
+	    else if (LargeLayout)
+	    {
+	        CreateFooterButton(previousPageButton, "<", 0.42f, -0.43f, 0.24f);
+
+	        CreateFooterButton(homeButton, "HOME", 0.13f, -0.43f, 0.24f);
+	        CreateFooterButton(searchButton, "SEARCH", -0.13f, -0.43f, 0.24f);
+
+	        CreateFooterButton(nextPageButton, ">", -0.42f, -0.43f, 0.24f);
+	    }
+	    else if (SkidLayout)
+	    {
+	        CreateFooterButton(homeButton, "HOME", -0.10f, -0.61f, 0.20f, 0.15f);
+	        CreateFooterButton(searchButton, null, -0.35f, -0.61f, 0.20f, 0.15f);
+	    }
+	    else
+	    {
+	        float offset = buttonsPerPage * spacing + 0.04f;
+	        float width = ActiveButtonSize.y * 0.48f;
+	        float position = ActiveButtonSize.y * 0.26f;
+	        float z = FirstRowZ - offset;
+
+	        CreateFooterButton(homeButton, "HOME", position, z, width);
+	        CreateFooterButton(searchButton, "SEARCH", -position, z, width);
+	    }
 	}
 
 	private static void CreateFooterButton(ButtonInfo info, string label, float y, float z, float width, float height = 0.075f)

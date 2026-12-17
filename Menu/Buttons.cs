@@ -93,7 +93,6 @@ public abstract class Buttons
 		new(){buttonText = "Disconnect Button", enableMethod = () => disconnectButton = true, disableMethod = () => disconnectButton = false, enabled = disconnectButton, toolTip = "Toggles the disconnect button."},
 		new(){buttonText = "Change Menu Font", method = () => SetCategory("MenuFonts"), mode = ButtonMode.Action, toolTip = "Opens the font changer page"},
 		new(){buttonText = "Disable Menu Sounds", enableMethod = () => disableMenuSound = true, disableMethod = () => disableMenuSound = false, enabled = disableMenuSound, toolTip = "Toggles the menus open/close sound."},
-		new(){buttonText = "Layout", mode = ButtonMode.Incremental, incrementMethod = ChangeMenuLayout, displayText = () => $"Layout [{MenuLayoutName}]", toolTip = "Changes the menu between Default, Compact, Large, and Skid layouts."},
 		new(){buttonText = "Incremental Buttons", enableMethod = () => incrementalButtons = true, disableMethod = () => incrementalButtons = false, enabled = incrementalButtons, toolTip = "Shows separate minus and plus controls for incremental settings."},
 		new(){buttonText = "Rounded Menu", enableMethod = () => roundedButtons = true, disableMethod = () => roundedButtons = false, enabled = roundedButtons, toolTip = "Rounds the menu, buttons, search keyboard, and other menu objects."},
 		new(){buttonText = "Drop Menu", enableMethod = () => dropMenu = true, disableMethod = () => dropMenu = false, enabled = dropMenu, toolTip = "Makes the menu open while held and drop when released."},
@@ -116,10 +115,6 @@ public abstract class Buttons
 		new(){buttonText = "Return To Settings", method = () => SetCategory("Settings"), mode = ButtonMode.Action, toolTip = "Returns to the main settings page for the menu."},
 		new(){buttonText = "These Save Now!", mode = ButtonMode.Label},
 		new(){buttonText = "Reset Font", method = () => SetFont(""), mode = ButtonMode.Action},
-		new(){buttonText = "Comic Sans", method = () => SetFont("Comic Sans MS"), mode = ButtonMode.Action},
-		new(){buttonText = "Verdana", method = () => SetFont("Verdana"), mode = ButtonMode.Action},
-		new(){buttonText = "Times New Roman", method = () => SetFont("Times New Roman"), mode = ButtonMode.Action},
-		new(){buttonText = "Ink Free", method = () => SetFont("Ink Free"), mode = ButtonMode.Action},
 		new(){buttonText = "GTag Font (Utopium)", method = () => SetFont("Utopium"), mode = ButtonMode.Action},
 	};
 

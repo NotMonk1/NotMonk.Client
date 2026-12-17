@@ -23,6 +23,12 @@
 	<ItemGroup>
 		<Compile Remove="Assets/Sound/**" />
 		<EmbeddedResource Remove="Assets/Sound/**" />
+		<EmbeddedResource Include="Assets\Fonts\VCR">
+		  <LogicalName>NotMonk_Client.Assets.Fonts.VCR</LogicalName>
+		</EmbeddedResource>
+		<EmbeddedResource Include="Assets\Fonts\Utopium">
+			<LogicalName>NotMonk_Client.Assets.Fonts.Utopium</LogicalName>
+		</EmbeddedResource>
 		<None Remove="Assets/Sound/**" />
 	</ItemGroup>
 
@@ -37,8 +43,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Reference Include="$(GameManagedPath)/*.dll"
-				   Exclude="$(GameManagedPath)/netstandard.dll;$(GameManagedPath)/mscorlib.dll;$(GameManagedPath)/System*.dll;$(GameManagedPath)/Microsoft.*.dll" />
+		<Reference Include="$(GameManagedPath)/*.dll" Exclude="$(GameManagedPath)/netstandard.dll;$(GameManagedPath)/mscorlib.dll;$(GameManagedPath)/System*.dll;$(GameManagedPath)/Microsoft.*.dll" />
 		<Reference Include="$(BepInExCorePath)/BepInEx.dll" />
 		<Reference Include="$(BepInExCorePath)/0Harmony.dll" />
 		<Reference Include="$(BepInExCorePath)/BepInEx.Harmony.dll" />
@@ -47,9 +52,6 @@
 
 	<ItemGroup>
 		<None Remove="Assets/cone.png" />
-		<EmbeddedResource Include="Assets/nmcfont">
-			<LogicalName>NotMonk_Client.Assets.nmcfont</LogicalName>
-		</EmbeddedResource>
 		<EmbeddedResource Include="Assets/watermark.png" />
 		<EmbeddedResource Include="Assets/Sounds/menu_close.wav" />
 		<EmbeddedResource Include="Assets/Sounds/menu_open.wav" />

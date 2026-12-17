@@ -2,21 +2,32 @@
 using Photon.Pun;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
 using System.Threading;
 using UnityEngine;
-using Debug = UnityEngine.Debug;
 
 namespace NotMonk_Client.Other.DiscordRPC
 {
 	public static class DiscordRPCManager
 	{
 		private const string ClientId = "1557965770103849051";
+		private const string DefaultSplash = "Using NotMonk Client";
+		private const float UpdateInterval = 4f;
+		private const int RetryDelayMs = 1500;
+		private const int MaxFrameBytes = 1024 * 1024;
 
-		public static readonly List<string> stateSplash = new List<string>()
+		private enum Opcode
+		{
+			Handshake = 0,
+			Frame = 1,
+			Close = 2,
+			Ping = 3,
+			Pong = 4,
+		}
+
+		public static readonly List<string> stateSplash = new List<string>
 		{
 			"Holy Crap. IM AN RPC!!!",
 			"Sub 2 NotMonk?",
@@ -27,39 +38,23 @@ namespace NotMonk_Client.Other.DiscordRPC
 			"AAAAAAAAAAAAAAAAAAAAH",
 		};
 
-		private static NamedPipeClientStream pipe;
-		private static Thread worker;
-		private static readonly object pipeLock = new object();
+		private static readonly object stateLock = new object();
 		private static readonly object writeLock = new object();
-		private static readonly object dataLock = new object();
 
-		private static string pendingActivity;
-		private static string lastActivity;
+		private static NamedPipeClientStream pipe;
 		private static bool ready;
-		private static DateTime sessionStart;
-		private static float nextUpdate;
-		private static float nextSendAllowed;
-		private static int cachedPid;
-		private static int generation;
+		private static string currentActivity;
 
-		private static string uDetails = "In menus";
-		private static string uState = "Using NotMonk Client";
-		private static bool uInRoom;
-		private static int uPlayers;
-		private static int uMaxPlayers;
-		private static string uRoom = "";
-		private static string uGamemode = "Unknown";
+		private static volatile int generation;
+
+		private static int pid;
+		private static long startTimestamp;
+		private static string privatePartyId;
+		private static string splash = DefaultSplash;
+		private static float nextUpdate;
+		private static float lastSendTime;
 
 		public static bool Enabled { get; private set; }
-
-		private static string randomState = "Using NotMonk Client";
-
-		private static void PickRandomState()
-		{
-			randomState = stateSplash.Count > 0
-					? stateSplash[UnityEngine.Random.Range(0, stateSplash.Count)]
-					: "Using NotMonk Client";
-		}
 
 		public static void Enable()
 		{
@@ -67,31 +62,26 @@ namespace NotMonk_Client.Other.DiscordRPC
 				return;
 
 			Enabled = true;
-			sessionStart = DateTime.UtcNow;
+			pid = System.Diagnostics.Process.GetCurrentProcess().Id;
+			startTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+			privatePartyId = "notmonk-" + Guid.NewGuid().ToString("N");
+			splash = stateSplash.Count > 0
+				? stateSplash[UnityEngine.Random.Range(0, stateSplash.Count)]
+				: DefaultSplash;
 			nextUpdate = 0f;
-			nextSendAllowed = 0f;
-			lastActivity = null;
-			cachedPid = Process.GetCurrentProcess().Id;
-			PickRandomState();
+			lastSendTime = float.NegativeInfinity;
 
-			lock (pipeLock)
+			int myGeneration = Interlocked.Increment(ref generation);
+			new Thread(() => WorkerLoop(myGeneration))
 			{
-				ready = false;
-			}
-
-			int myGen = Interlocked.Increment(ref generation);
-
-			worker = new Thread(() => WorkerLoop(myGen));
-			worker.IsBackground = true;
-			worker.Name = "NotMonk Discord RPC";
-			worker.Start();
+				IsBackground = true,
+				Name = "NotMonk Discord RPC",
+			}.Start();
 
 			RoomEventWatcher.Create();
+			Update();
 
-			UpdateUnityData();
-			UpdatePresence();
-
-			Debug.Log("[NotMonk Client] Discord RPC enabled.");
+			Log("Discord RPC enabled.");
 		}
 
 		public static void Disable()
@@ -101,44 +91,40 @@ namespace NotMonk_Client.Other.DiscordRPC
 
 			Enabled = false;
 			Interlocked.Increment(ref generation);
-
 			RoomEventWatcher.Remove();
 
-			NamedPipeClientStream p;
+			NamedPipeClientStream oldPipe;
 			bool wasReady;
-			lock (pipeLock)
+			lock (stateLock)
 			{
-				p = pipe;
+				oldPipe = pipe;
 				wasReady = ready;
 				pipe = null;
 				ready = false;
-				pendingActivity = null;
+				currentActivity = null;
 			}
 
-			string clearRequest = BuildRequest("null");
-
-			ThreadPool.QueueUserWorkItem(_ =>
+			if (oldPipe != null)
 			{
-				try
+				ThreadPool.QueueUserWorkItem(_ =>
 				{
-					if (p != null && wasReady && p.IsConnected)
-						WriteFrameTo(p, 1, clearRequest);
-				}
-				catch
-				{
-				}
+					try
+					{
+						if (wasReady && oldPipe.IsConnected)
+							WriteFrame(oldPipe, Opcode.Frame, BuildRequest("null"));
+					}
+					catch (Exception ex)
+					{
+						Warn("Couldn't clear presence: " + ex.Message);
+					}
+					finally
+					{
+						oldPipe.Dispose();
+					}
+				});
+			}
 
-				try
-				{
-					if (p != null)
-						p.Dispose();
-				}
-				catch
-				{
-				}
-			});
-
-			Debug.Log("[NotMonk Client] Discord RPC disabled.");
+			Log("Discord RPC disabled.");
 		}
 
 		public static void Toggle()
@@ -154,479 +140,274 @@ namespace NotMonk_Client.Other.DiscordRPC
 			if (!Enabled)
 				return;
 
-			nextUpdate = Time.unscaledTime + 4f;
-			nextSendAllowed = 0f;
-			lastActivity = null;
-			UpdateUnityData();
-			UpdatePresence();
+			nextUpdate = lastSendTime + UpdateInterval;
+			Update();
 		}
 
 		public static void Update()
 		{
-			if (!Enabled)
+			if (!Enabled || Time.unscaledTime < nextUpdate)
 				return;
 
-			if (Time.unscaledTime < nextUpdate)
-				return;
+			nextUpdate = Time.unscaledTime + UpdateInterval;
+			string activity = BuildActivity();
 
-			nextUpdate = Time.unscaledTime + 4f;
-			UpdateUnityData();
-			UpdatePresence();
+			lock (stateLock)
+			{
+				if (activity == currentActivity)
+					return;
+
+				currentActivity = activity;
+			}
+
+			lastSendTime = Time.unscaledTime;
+			ThreadPool.QueueUserWorkItem(_ => SendCurrentActivity());
 		}
 
-		private static void UpdateUnityData()
+		private static string BuildActivity()
 		{
-			bool inRoom = false;
-			string roomName = "";
-			string gamemode = "Unknown";
-			int players = 0;
-			int maxPlayers = 0;
+			bool hideSplash = NotMonk_Client.Menu.Settings.noSplashText;
+			bool hideCode = NotMonk_Client.Menu.Settings.RPChideRoomCode;
+
+			string details = "In the menu";
+			string state = hideSplash ? "Not in a room" : splash;
+			string smallText = "Gorilla Tag";
+			string party = "";
 
 			try
 			{
-				inRoom = NetworkSystem.Instance != null && NetworkSystem.Instance.InRoom;
-
-				if (inRoom)
+				if (NetworkSystem.Instance != null && NetworkSystem.Instance.InRoom)
 				{
-					roomName = NetworkSystem.Instance.RoomName ?? "";
+					string room = NetworkSystem.Instance.RoomName;
+					bool showCode = !hideCode && !string.IsNullOrEmpty(room);
+					int players = PhotonNetwork.PlayerList?.Length ?? 0;
+					int maxPlayers = PhotonNetwork.CurrentRoom?.MaxPlayers ?? 0;
+					string gamemode = GameMode.ActiveGameMode != null && GorillaGameManager.instance != null
+						? GorillaGameManager.instance.GameType().ToString()
+						: "Unknown";
 
-					if (PhotonNetwork.PlayerList != null)
-						players = PhotonNetwork.PlayerList.Length;
+					string count = maxPlayers > 0 ? players + "/" + maxPlayers : players.ToString();
+					details = (showCode ? "Room " + room : "In a room") + " • " + count + " players";
+					state = hideSplash ? gamemode : gamemode + " • " + splash;
 
-					if (PhotonNetwork.CurrentRoom != null)
-						maxPlayers = PhotonNetwork.CurrentRoom.MaxPlayers;
-
-					if (GameMode.ActiveGameMode != null &&
-					    GorillaGameManager.instance != null)
-						gamemode = GorillaGameManager.instance.GameType().ToString();
+					if (players > 0)
+					{
+						smallText = "Gorilla Tag • " + gamemode;
+						string partyId = showCode ? "notmonk-" + room : privatePartyId;
+						party = "\"party\":{\"id\":" + Json(partyId) +
+							",\"size\":[" + players + "," + Math.Max(players, maxPlayers) + "]},";
+					}
 				}
 			}
 			catch (Exception ex)
 			{
-				Debug.LogWarning("[NotMonk Client] Couldn't read room info: " + ex.Message);
+				Warn("Couldn't read room info: " + ex.Message);
 			}
 
-			string details;
-			string state;
-
-			if (inRoom)
-			{
-				string playerCount = maxPlayers > 0
-						? players + "/" + maxPlayers
-						: players.ToString();
-
-				string roomLabel =
-						NotMonk_Client.Menu.Settings.RPChideRoomCode ||
-						string.IsNullOrEmpty(roomName)
-								? "In a room"
-								: "Room " + roomName;
-
-				details = roomLabel + " • " + playerCount + " players";
-				state = NotMonk_Client.Menu.Settings.noSplashText
-						? gamemode
-						: gamemode + " • " + randomState;
-			}
-			else
-			{
-				details = "In the menu";
-				state = NotMonk_Client.Menu.Settings.noSplashText
-						? "Not in a room"
-						: randomState;
-			}
-
-			lock (dataLock)
-			{
-				uDetails = details;
-				uState = state;
-				uInRoom = inRoom;
-				uPlayers = players;
-				uMaxPlayers = maxPlayers;
-				uRoom = roomName;
-				uGamemode = gamemode;
-			}
+			return "{" +
+				"\"details\":" + Json(details) + "," +
+				"\"state\":" + Json(state) + "," +
+				party +
+				"\"assets\":{" +
+					"\"large_image\":\"image\"," +
+					"\"large_text\":\"NotMonk Client\"," +
+					"\"small_image\":\"gtaglogo\"," +
+					"\"small_text\":" + Json(smallText) +
+				"}," +
+				"\"timestamps\":{\"start\":" + startTimestamp + "}," +
+				"\"buttons\":[" +
+					"{\"label\":\"Join our Discord\",\"url\":\"https://discord.gg/qAW5Py7p4f\"}," +
+					"{\"label\":\"Get NotMonk Client\",\"url\":\"https://nmv.skyehub.org\"}" +
+				"]" +
+			"}";
 		}
 
-		private static void UpdatePresence()
+		private static bool IsCurrent(int myGeneration) => myGeneration == generation;
+
+		private static void WorkerLoop(int myGeneration)
 		{
-			string details;
-			string state;
-			bool inRoom;
-			int players;
-			int maxPlayers;
-			string room;
-			string gamemode;
-
-			lock (dataLock)
+			while (IsCurrent(myGeneration))
 			{
-				details = uDetails;
-				state = uState;
-				inRoom = uInRoom;
-				players = uPlayers;
-				maxPlayers = uMaxPlayers;
-				room = uRoom;
-				gamemode = uGamemode;
-			}
-
-			long startTimestamp = new DateTimeOffset(sessionStart).ToUnixTimeSeconds();
-
-			string partyId =
-					NotMonk_Client.Menu.Settings.RPChideRoomCode ||
-					string.IsNullOrEmpty(room)
-							? "notmonk-private"
-							: "notmonk-" + room;
-
-			string activity =
-				"{"
-				+ "\"details\":\"" + EscapeJson(Clamp(details, 128)) + "\","
-				+ "\"state\":\"" + EscapeJson(Clamp(state, 128)) + "\",";
-
-			if (inRoom && players > 0)
-			{
-				activity +=
-					"\"party\":{"
-					+ "\"id\":\"" + EscapeJson(Clamp(partyId, 128)) + "\","
-					+ "\"size\":[" + players + "," + Math.Max(maxPlayers, players) + "]"
-					+ "},";
-
-				activity +=
-					"\"assets\":{"
-					+ "\"large_image\":\"image\","
-					+ "\"large_text\":\"NotMonk Client\","
-					+ "\"small_image\":\"gtaglogo\","
-					+ "\"small_text\":\"Gorilla Tag • " + EscapeJson(gamemode) + "\""
-					+ "},";
-			}
-			else
-			{
-				activity +=
-					"\"assets\":{"
-					+ "\"large_image\":\"image\","
-					+ "\"large_text\":\"NotMonk Client\","
-					+ "\"small_image\":\"gtaglogo\","
-					+ "\"small_text\":\"Gorilla Tag\""
-					+ "},";
-			}
-
-			activity +=
-				"\"timestamps\":{"
-				+ "\"start\":" + startTimestamp
-				+ "},"
-				+ "\"buttons\":["
-					+ "{\"label\":\"Join our Discord\",\"url\":\"https://discord.gg/qAW5Py7p4f\"},"
-					+ "{\"label\":\"Get NotMonk Client\",\"url\":\"https://nmv.skyehub.org\"}"
-				+ "]"
-				+ "}";
-
-			if (activity == lastActivity)
-				return;
-
-			if (Time.unscaledTime < nextSendAllowed)
-				return;
-
-			lastActivity = activity;
-			nextSendAllowed = Time.unscaledTime + 4f;
-
-			SendActivity(activity);
-		}
-
-		private static void WorkerLoop(int myGen)
-		{
-			while (Enabled && myGen == generation)
-			{
-				NamedPipeClientStream candidate = null;
+				NamedPipeClientStream stream = null;
 
 				try
 				{
-					for (int i = 0; i < 10 && Enabled && myGen == generation; i++)
-					{
-						try
-						{
-							candidate = new NamedPipeClientStream(
-								".",
-								"discord-ipc-" + i,
-								PipeDirection.InOut,
-								PipeOptions.Asynchronous);
+					stream = Connect(myGeneration);
 
-							candidate.Connect(500);
-
-							if (candidate.IsConnected)
-								break;
-
-							candidate.Dispose();
-							candidate = null;
-						}
-						catch
-						{
-							if (candidate != null)
-							{
-								candidate.Dispose();
-								candidate = null;
-							}
-						}
-					}
-
-					if (!Enabled || myGen != generation || candidate == null || !candidate.IsConnected)
-					{
-						if (candidate != null)
-						{
-							try
-							{
-								candidate.Dispose();
-							}
-							catch
-							{
-							}
-							candidate = null;
-						}
-
-						Thread.Sleep(1500);
-						continue;
-					}
-
-					string handshake = "{\"v\":1,\"client_id\":\"" + ClientId + "\"}";
-
-					WriteFrameTo(candidate, 0, handshake);
-
-					bool accepted = false;
-
-					lock (pipeLock)
-					{
-						if (Enabled && myGen == generation)
-						{
-							pipe = candidate;
-							ready = false;
-							accepted = true;
-						}
-					}
-
-					if (!accepted)
-					{
-						try
-						{
-							candidate.Dispose();
-						}
-						catch
-						{
-						}
-						candidate = null;
-						continue;
-					}
-
-					Debug.Log("[NotMonk Client] Discord IPC connected, waiting for ready.");
-
-					bool gotReady = false;
-
-					while (Enabled && myGen == generation && candidate.IsConnected)
-					{
-						int opcode;
-						byte[] payload;
-
-						if (!ReadFrame(candidate, out opcode, out payload))
-							break;
-
-						if (opcode == 3)
-						{
-							string payloadString = Encoding.UTF8.GetString(payload);
-							WriteFrameTo(candidate, 4, payloadString);
-						}
-						else if (opcode == 2)
-						{
-							break;
-						}
-						else if (opcode == 1)
-						{
-							string text = Encoding.UTF8.GetString(payload);
-
-							if (!gotReady && text.Contains("\"READY\""))
-							{
-								gotReady = true;
-
-								lock (pipeLock)
-								{
-									if (Enabled && myGen == generation && pipe == candidate)
-										ready = true;
-								}
-
-								Debug.Log("[NotMonk Client] Discord IPC ready.");
-
-								FlushPendingActivity();
-							}
-							else if (text.Contains("\"ERROR\""))
-							{
-								Debug.LogWarning("[NotMonk Client] Discord error: " + text);
-							}
-						}
-					}
+					if (stream != null)
+						RunSession(stream, myGeneration);
 				}
 				catch (Exception ex)
 				{
-					if (Enabled && myGen == generation)
-					{
-						Debug.LogWarning("[NotMonk Client] Discord IPC: " + ex.Message);
-					}
+					if (IsCurrent(myGeneration))
+						Warn("Discord IPC: " + ex.Message);
 				}
 				finally
 				{
-					lock (pipeLock)
+					lock (stateLock)
 					{
-						if (candidate != null && pipe == candidate)
+						if (stream != null && pipe == stream)
 						{
 							pipe = null;
 							ready = false;
 						}
 					}
 
-					if (candidate != null)
-					{
-						try
-						{
-							candidate.Dispose();
-						}
-						catch
-						{
-						}
-					}
+					stream?.Dispose();
 				}
 
-				if (Enabled && myGen == generation)
-					Thread.Sleep(1500);
+				if (IsCurrent(myGeneration))
+					Thread.Sleep(RetryDelayMs);
+			}
+		}
+
+		private static NamedPipeClientStream Connect(int myGeneration)
+		{
+			for (int i = 0; i < 10 && IsCurrent(myGeneration); i++)
+			{
+				var stream = new NamedPipeClientStream(".", "discord-ipc-" + i, PipeDirection.InOut, PipeOptions.Asynchronous);
+
+				try
+				{
+					stream.Connect(500);
+					return stream;
+				}
+				catch (Exception ex) when (ex is TimeoutException || ex is IOException || ex is UnauthorizedAccessException)
+				{
+					stream.Dispose();
+				}
+			}
+
+			return null;
+		}
+
+		private static void RunSession(NamedPipeClientStream stream, int myGeneration)
+		{
+			WriteFrame(stream, Opcode.Handshake, "{\"v\":1,\"client_id\":\"" + ClientId + "\"}");
+
+			lock (stateLock)
+			{
+				if (!IsCurrent(myGeneration))
+					return;
+
+				pipe = stream;
+				ready = false;
+			}
+
+			while (IsCurrent(myGeneration) && ReadFrame(stream, out Opcode opcode, out string message))
+			{
+				if (opcode == Opcode.Ping)
+				{
+					WriteFrame(stream, Opcode.Pong, message);
+				}
+				else if (opcode == Opcode.Close)
+				{
+					Warn("Discord closed the connection: " + message);
+					return;
+				}
+				else if (opcode == Opcode.Frame)
+				{
+					if (message.Contains("\"ERROR\""))
+					{
+						Warn("Discord error: " + message);
+					}
+					else if (message.Contains("\"READY\""))
+					{
+						lock (stateLock)
+						{
+							if (pipe != stream)
+								return;
+
+							ready = true;
+						}
+
+						Log("Discord IPC ready.");
+
+						SendCurrentActivity();
+					}
+				}
+			}
+		}
+
+		private static void SendCurrentActivity()
+		{
+			lock (writeLock)
+			{
+				NamedPipeClientStream target;
+				string activity;
+
+				lock (stateLock)
+				{
+					if (!ready || currentActivity == null)
+						return;
+
+					target = pipe;
+					activity = currentActivity;
+				}
+
+				try
+				{
+					WriteFrame(target, Opcode.Frame, BuildRequest(activity));
+				}
+				catch (Exception ex)
+				{
+					Warn("Couldn't send presence: " + ex.Message);
+				}
 			}
 		}
 
 		private static string BuildRequest(string activity)
 		{
-			return
-				"{"
-				+ "\"cmd\":\"SET_ACTIVITY\","
-				+ "\"args\":{"
-					+ "\"pid\":" + cachedPid + ","
-					+ "\"activity\":" + activity
-				+ "},"
-				+ "\"nonce\":\"" + Guid.NewGuid().ToString() + "\""
-				+ "}";
+			return "{\"cmd\":\"SET_ACTIVITY\"," +
+				"\"args\":{\"pid\":" + pid + ",\"activity\":" + activity + "}," +
+				"\"nonce\":\"" + Guid.NewGuid() + "\"}";
 		}
 
-		private static void SendActivity(string activity)
-		{
-			if (!Enabled)
-				return;
-
-			string request = BuildRequest(activity);
-
-			NamedPipeClientStream p;
-			bool isReady;
-			lock (pipeLock)
-			{
-				p = pipe;
-				isReady = ready;
-				pendingActivity = request;
-			}
-
-			if (p == null || !isReady)
-				return;
-
-			ThreadPool.QueueUserWorkItem(_ =>
-			{
-				try
-				{
-					if (!p.IsConnected)
-						return;
-
-					WriteFrameTo(p, 1, request);
-
-					lock (pipeLock)
-					{
-						if (pendingActivity == request)
-							pendingActivity = null;
-					}
-				}
-				catch
-				{
-				}
-			});
-		}
-
-		private static void FlushPendingActivity()
-		{
-			NamedPipeClientStream p;
-			string request;
-
-			lock (pipeLock)
-			{
-				p = pipe;
-				request = pendingActivity;
-			}
-
-			if (p == null || string.IsNullOrEmpty(request))
-				return;
-
-			try
-			{
-				if (!p.IsConnected)
-					return;
-
-				WriteFrameTo(p, 1, request);
-
-				lock (pipeLock)
-				{
-					if (pendingActivity == request)
-						pendingActivity = null;
-				}
-			}
-			catch (Exception ex)
-			{
-				Debug.LogWarning("[NotMonk Client] Couldn't send presence: " + ex.Message);
-			}
-		}
-
-		private static void WriteFrameTo(NamedPipeClientStream stream, int opcode, string json)
+		private static void WriteFrame(Stream stream, Opcode opcode, string json)
 		{
 			byte[] payload = Encoding.UTF8.GetBytes(json);
-			byte[] header = new byte[8];
+			byte[] frame = new byte[8 + payload.Length];
 
-			Array.Copy(BitConverter.GetBytes(opcode), 0, header, 0, 4);
-			Array.Copy(BitConverter.GetBytes(payload.Length), 0, header, 4, 4);
+			BitConverter.GetBytes((int)opcode).CopyTo(frame, 0);
+			BitConverter.GetBytes(payload.Length).CopyTo(frame, 4);
+			payload.CopyTo(frame, 8);
 
 			lock (writeLock)
 			{
-				stream.Write(header, 0, header.Length);
-
-				if (payload.Length > 0)
-					stream.Write(payload, 0, payload.Length);
-
+				stream.Write(frame, 0, frame.Length);
 				stream.Flush();
 			}
 		}
 
-		private static bool ReadFrame(NamedPipeClientStream stream, out int opcode, out byte[] payload)
+		private static bool ReadFrame(Stream stream, out Opcode opcode, out string message)
 		{
-			opcode = 0;
-			payload = null;
+			opcode = default(Opcode);
+			message = null;
 
 			byte[] header = new byte[8];
-
-			if (!ReadExact(stream, header, header.Length))
+			if (!ReadExact(stream, header))
 				return false;
 
-			opcode = BitConverter.ToInt32(header, 0);
+			opcode = (Opcode)BitConverter.ToInt32(header, 0);
 			int length = BitConverter.ToInt32(header, 4);
-
-			if (length < 0 || length > 1024 * 1024)
+			if (length < 0 || length > MaxFrameBytes)
 				return false;
 
-			payload = new byte[length];
+			byte[] payload = new byte[length];
+			if (!ReadExact(stream, payload))
+				return false;
 
-			return length == 0 || ReadExact(stream, payload, length);
+			message = Encoding.UTF8.GetString(payload);
+			return true;
 		}
 
-		private static bool ReadExact(Stream stream, byte[] buffer, int length)
+		private static bool ReadExact(Stream stream, byte[] buffer)
 		{
 			int offset = 0;
 
-			while (offset < length)
+			while (offset < buffer.Length)
 			{
-				int read = stream.Read(buffer, offset, length - offset);
-
+				int read = stream.Read(buffer, offset, buffer.Length - offset);
 				if (read <= 0)
 					return false;
 
@@ -636,45 +417,30 @@ namespace NotMonk_Client.Other.DiscordRPC
 			return true;
 		}
 
-		private static string Clamp(string value, int maxLength)
+		private static string Json(string value)
 		{
-			if (string.IsNullOrEmpty(value))
-				return "";
+			value = value ?? "";
 
-			if (value.Length <= maxLength)
-				return value;
+			if (value.Length > 128)
+				value = value.Substring(0, 125) + "...";
 
-			return value.Substring(0, Math.Max(0, maxLength - 3)) + "...";
-		}
+			var sb = new StringBuilder("\"", value.Length + 8);
 
-		private static string EscapeJson(string input)
-		{
-			if (string.IsNullOrEmpty(input))
-				return "";
-
-			StringBuilder sb = new StringBuilder(input.Length + 8);
-
-			foreach (char c in input)
+			foreach (char c in value)
 			{
-				switch (c)
-				{
-					case '\\': sb.Append("\\\\"); break;
-					case '"': sb.Append("\\\""); break;
-					case '\n': sb.Append("\\n"); break;
-					case '\r': sb.Append("\\r"); break;
-					case '\t': sb.Append("\\t"); break;
-					case '\b': sb.Append("\\b"); break;
-					case '\f': sb.Append("\\f"); break;
-					default:
-						if (c < ' ')
-							sb.Append("\\u").Append(((int)c).ToString("x4"));
-						else
-							sb.Append(c);
-						break;
-				}
+				if (c == '"' || c == '\\')
+					sb.Append('\\').Append(c);
+				else if (c < ' ')
+					sb.Append("\\u").Append(((int)c).ToString("x4"));
+				else
+					sb.Append(c);
 			}
 
-			return sb.ToString();
+			return sb.Append('"').ToString();
 		}
+
+		private static void Log(string message) => Debug.Log("[NotMonk Client] " + message);
+
+		private static void Warn(string message) => Debug.LogWarning("[NotMonk Client] " + message);
 	}
 }
